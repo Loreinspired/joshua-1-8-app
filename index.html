@@ -162,6 +162,7 @@
             <button class="btn btn-sm btn-primary" id="btnReadChapAudio">Listen Chapter</button>
             <button class="btn btn-sm" id="btnNextChap">Next</button>
           </div>
+          <div class="pill-row mt-1" id="bibleSpeedPills" aria-label="Read aloud speed"></div>
           <div class="field mt-2" style="margin-bottom:0;">
             <input type="search" id="bibleSearch" class="input" placeholder="Search KJV Bible (e.g. meditate day and night)...">
           </div>
@@ -181,6 +182,11 @@
         <div class="card card-gold">
           <div class="eyebrow">MALE EDITION: HUSBAND &amp; FATHER ONLY</div>
           <p class="muted mt-1">Foundation: Pastor Oluwambefunmi Ojo's <em>My Faith Confessions</em> + your <em>Seven Cardinal Truths</em> &amp; <em>Confession on the Blessing</em>. Tap any scripture pill to open it offline.</p>
+          <div class="btn-row mt-2">
+            <button class="btn btn-sm btn-primary" id="btnStartConfCoach">Call &amp; Response Coach</button>
+            <button class="btn btn-sm" id="btnListenConfModule">Listen Continuous</button>
+          </div>
+          <div class="pill-row mt-1" id="confSpeedPills" aria-label="Confession speed"></div>
           <div class="pill-row" id="confModulePills"></div>
         </div>
         <div class="card conf-body" id="confModuleCard"></div>
@@ -202,6 +208,7 @@
             <button class="btn btn-sm" id="btnMsgSpeed">1.0x</button>
           </div>
           <div class="btn-row">
+            <button class="btn btn-sm btn-emerald" id="btnMsgSaveOffline">Save Offline</button>
             <label class="btn btn-sm btn-primary" style="cursor:pointer;">
               Import MP3 / M4A
               <input type="file" id="msgFileInput" accept="audio/*" hidden>
@@ -326,6 +333,7 @@
         <select id="readerChapterSelect"></select>
         <button class="btn btn-sm btn-primary" id="btnReaderListen">Listen</button>
       </div>
+      <div class="pill-row mb-2" id="readerSpeedPills" aria-label="Book read aloud speed"></div>
       <div id="readerContent" class="conf-body"></div>
       <div class="btn-row mt-2">
         <button class="btn btn-sm" id="btnReaderPrev">Prev Chapter</button>
@@ -343,7 +351,51 @@
       </div>
       <button class="icon-btn" id="btnCloseConf" aria-label="Close confession">✕</button>
     </div>
-    <div class="dialog-body conf-body" id="confModalBody"></div>
+    <div class="dialog-body">
+      <div class="btn-row mb-2">
+        <button class="btn btn-sm btn-primary" id="btnModalStartCoach">Start Call &amp; Response</button>
+      </div>
+      <div class="conf-body" id="confModalBody"></div>
+    </div>
+  </dialog>
+
+  <!-- Call & Response Confession Coach Modal -->
+  <dialog id="coachDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow" id="coachEyebrow">CALL &amp; RESPONSE COACH</div>
+        <h3 id="coachTitle" style="font-size:15px;">Speak &amp; Confirm</h3>
+      </div>
+      <button class="icon-btn" id="btnCloseCoach" aria-label="Close coach">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="bar-bg"><div class="bar-fill" id="coachProgress"></div></div>
+      <div class="card-header mt-1" style="margin-bottom:6px;">
+        <span class="pill pill-gold" id="coachStatus">Ready</span>
+        <span class="dim" id="coachCounter">Line 1 of 1</span>
+      </div>
+      <div class="pill-row" id="coachSpeedPills" aria-label="Coach speed"></div>
+      <div class="card" style="background:var(--bg-elevated);">
+        <p class="serif" id="coachLineText" style="font-size:19.5px;line-height:1.65;"></p>
+      </div>
+      <div class="card" style="background:var(--bg-elevated);padding:12px;">
+        <div class="eyebrow" style="font-size:10px;">HEARD FROM YOU</div>
+        <p class="muted mt-1" id="coachHeardText">Waiting for your turn...</p>
+      </div>
+      <div class="btn-row mt-2">
+        <button class="btn btn-sm btn-primary" id="btnCoachReplay">Replay Line</button>
+        <button class="btn btn-sm btn-emerald" id="btnCoachConfirmManual">I Said It</button>
+      </div>
+      <div class="btn-row mt-1">
+        <button class="btn btn-sm" id="btnCoachListenAgain">Listen Again</button>
+        <button class="btn btn-sm" id="btnCoachSkip">Skip Line</button>
+        <button class="btn btn-sm btn-danger" id="btnCoachStop">Stop</button>
+      </div>
+      <label class="check-item mt-2">
+        <input type="checkbox" id="chkCoachManualMode">
+        <span>Offline manual mode (tap "I Said It" instead of speech check)</span>
+      </label>
+    </div>
   </dialog>
 
   <!-- Progress & Settings Modal -->

@@ -77,6 +77,7 @@ const BooksUI = (() => {
     });
     sel.value = readerChapIdx;
     renderReaderChapter();
+    if (window.BibleUI && BibleUI.renderAllSpeedPills) BibleUI.renderAllSpeedPills();
     if (!el('readerDialog').open) el('readerDialog').showModal();
   }
 
@@ -118,11 +119,12 @@ const BooksUI = (() => {
     if (isNative()) {
       readerTTS = true;
       el('btnReaderListen').textContent = 'Stop';
-      window.AndroidBridge.speakText(full, 0.94);
+      const rate = window.BibleUI ? BibleUI.getRate() : 1.0;
+      window.AndroidBridge.speakText(full, rate);
       return;
     }
     const u = new SpeechSynthesisUtterance(full);
-    u.rate = 0.94;
+    u.rate = window.BibleUI ? BibleUI.getRate() : 1.0;
     u.onend = stopReaderTTS;
     u.onerror = stopReaderTTS;
     window.speechSynthesis.cancel();

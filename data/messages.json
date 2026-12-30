@@ -1,6 +1,6 @@
 {
   "channelUrl": "https://t.me/Nrccmessages",
-  "savedHint": "Forward or save MP3s from Telegram (@Nrccmessages or Saved Messages) to your Redmi A3 Downloads folder, then tap Import MP3 below once. The app remembers the file offline inside your phone.",
+  "savedHint": "Tap Save Offline on any streamed message to keep it on your Redmi A3 (zero data). For later messages, save the MP3 from @Nrccmessages on Telegram and tap Import MP3 below.",
   "sermons": [
     {
       "id": "prayer-catalyst",
@@ -8,12 +8,12 @@
       "speaker": "Apostle Jide Ojo",
       "source": "Telegram Saved Messages (#18165)",
       "dates": "2026-12-30 to 2027-01-01",
-      "durationSec": 4149,
-      "audioUrl": "",
+      "durationSec": 3942,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/prayer-catalyst.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-23:00)", "startSec": 0, "endSec": 1380 },
-        { "part": 2, "label": "Part 2 (23:00-46:00)", "startSec": 1380, "endSec": 2760 },
-        { "part": 3, "label": "Part 3 (46:00-End)", "startSec": 2760, "endSec": 4149 }
+        { "part": 1, "label": "Part 1 (0:00-22:00)", "startSec": 0, "endSec": 1320 },
+        { "part": 2, "label": "Part 2 (22:00-44:00)", "startSec": 1320, "endSec": 2640 },
+        { "part": 3, "label": "Part 3 (44:00-End)", "startSec": 2640, "endSec": 3942 }
       ]
     },
     {
@@ -22,12 +22,12 @@
       "speaker": "Apostle Jide Ojo",
       "source": "Telegram Saved Messages (#18166)",
       "dates": "2027-01-02 to 2027-01-04",
-      "durationSec": 5697,
-      "audioUrl": "",
+      "durationSec": 4554,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/men-of-like-passion.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-31:30)", "startSec": 0, "endSec": 1890 },
-        { "part": 2, "label": "Part 2 (31:30-63:00)", "startSec": 1890, "endSec": 3780 },
-        { "part": 3, "label": "Part 3 (63:00-End)", "startSec": 3780, "endSec": 5697 }
+        { "part": 1, "label": "Part 1 (0:00-25:00)", "startSec": 0, "endSec": 1500 },
+        { "part": 2, "label": "Part 2 (25:00-50:00)", "startSec": 1500, "endSec": 3000 },
+        { "part": 3, "label": "Part 3 (50:00-End)", "startSec": 3000, "endSec": 4554 }
       ]
     },
     {
@@ -36,12 +36,40 @@
       "speaker": "Apostle Jide Ojo",
       "source": "Telegram Saved Messages (#18167)",
       "dates": "2027-01-05 to 2027-01-07",
-      "durationSec": 6173,
-      "audioUrl": "",
+      "durationSec": 3396,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/dynamic-works-of-prayer.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-34:00)", "startSec": 0, "endSec": 2040 },
-        { "part": 2, "label": "Part 2 (34:00-68:00)", "startSec": 2040, "endSec": 4080 },
-        { "part": 3, "label": "Part 3 (68:00-End)", "startSec": 4080, "endSec": 6173 }
+        { "part": 1, "label": "Part 1 (0:00-19:00)", "startSec": 0, "endSec": 1140 },
+        { "part": 2, "label": "Part 2 (19:00-38:00)", "startSec": 1140, "endSec": 2280 },
+        { "part": 3, "label": "Part 3 (38:00-End)", "startSec": 2280, "endSec": 3396 }
+      ]
+    },
+    {
+      "id": "dancing-before-the-king",
+      "title": "Dancing Before the King",
+      "speaker": "Apostle Jide Ojo",
+      "source": "@Nrccmessages (#13063)",
+      "dates": "Bonus Thanksgiving Watch",
+      "durationSec": 2556,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/dancing-before-the-king.mp3",
+      "segments": [
+        { "part": 1, "label": "Part 1 (0:00-14:00)", "startSec": 0, "endSec": 840 },
+        { "part": 2, "label": "Part 2 (14:00-28:00)", "startSec": 840, "endSec": 1680 },
+        { "part": 3, "label": "Part 3 (28:00-End)", "startSec": 1680, "endSec": 2556 }
+      ]
+    },
+    {
+      "id": "why-we-should-give-thanks",
+      "title": "Why We Should Give Thanks",
+      "speaker": "Apostle Jide Ojo",
+      "source": "@Nrccmessages",
+      "dates": "Bonus Thanksgiving Watch",
+      "durationSec": 4584,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/why-we-should-give-thanks.mp3",
+      "segments": [
+        { "part": 1, "label": "Part 1 (0:00-25:00)", "startSec": 0, "endSec": 1500 },
+        { "part": 2, "label": "Part 2 (25:00-50:00)", "startSec": 1500, "endSec": 3000 },
+        { "part": 3, "label": "Part 3 (50:00-End)", "startSec": 3000, "endSec": 4584 }
       ]
     },
     {

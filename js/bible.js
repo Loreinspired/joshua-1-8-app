@@ -1,4 +1,4 @@
-/* Offline KJV Bible Reader, Search, Read-Aloud TTS & Male-Edition Faith Confessions */
+/* Offline KJV Bible Reader, Search, Read-Aloud TTS, Speed Control & Call-and-Response Confession Coach */
 const BibleUI = (() => {
   let kjv = null;
   let conf = null;
@@ -7,6 +7,18 @@ const BibleUI = (() => {
   let curModId = 'cardinal';
   let highlights = {};
   let readingTTS = false;
+  let confContinuousTTS = false;
+  let ttsRate = 1.0;
+  const SPEEDS = [0.8, 1.0, 1.2, 1.4, 1.6];
+
+  // Coach state
+  let coachLines = [];
+  let coachTitle = '';
+  let coachIdx = 0;
+  let coachActive = false;
+  let coachUttCounter = 0;
+  let coachManualMode = false;
+  let coachAdvanceTimer = null;
 
   const BOOK_ALIASES = {
     psalm: 'Psalms',
@@ -28,7 +40,237 @@ const BibleUI = (() => {
     col: 'Colossians'
   };
 
+  const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative());
   function el(id) { return document.getElementById(id); }
+
+  function renderAllSpeedPills() {
+    ['bibleSpeedPills', 'confSpeedPills', 'coachSpeedPills', 'readerSpeedPills'].forEach((boxId) => {
+      const box = el(boxId);
+      if (!box) return;
+      box.innerHTML = '';
+      SPEEDS.forEach((s) => {
+        const b = document.createElement('button');
+        b.className = 'pill' + (Math.abs(s - ttsRate) < 0.01 ? ' active' : '');
+        b.textContent = `${s.toFixed(1)}x`;
+        b.addEventListener('click', () => setRate(s));
+        box.appendChild(b);
+      });
+    });
+  }
+
+  async function setRate(rate) {
+    ttsRate = rate;
+    await AppDB.setKV('ttsRate', ttsRate);
+    renderAllSpeedPills();
+    AppUI.toast(`Read-aloud speed: ${ttsRate.toFixed(1)}x`);
+  }
+
+  function getRate() {
+    return ttsRate;
+  }
+
+  function coachChime(freq = 640, dur = 0.16) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  function normaliseTokens(str) {
+    const map = { unto: 'to', thee: 'you', thy: 'your', thine: 'your', ye: 'you', hath: 'has', doth: 'does', shalt: 'shall' };
+    return (str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s']/g, ' ')
+      .split(/\s+/)
+      .map((w) => w.replace(/^'+|'+$/g, ''))
+      .filter((w) => w.length >= 2)
+      .map((w) => map[w] || w);
+  }
+
+  function matchSpokenLine(target, alternatives) {
+    const targetTokens = normaliseTokens(target);
+    if (!targetTokens.length) return 100;
+    const alts = Array.isArray(alternatives) ? alternatives : [String(alternatives || '')];
+    let bestPct = 0;
+
+    for (const alt of alts) {
+      const spokenTokens = normaliseTokens(alt);
+      if (!spokenTokens.length) continue;
+      let matched = 0;
+      for (const tw of targetTokens) {
+        const hit = spokenTokens.some((sw) => {
+          if (sw === tw) return true;
+          if (tw.length >= 5 && sw.length >= 4 && (sw.startsWith(tw.slice(0, 4)) || tw.startsWith(sw.slice(0, 4)))) return true;
+          return false;
+        });
+        if (hit) matched++;
+      }
+      const pct = Math.round((matched / targetTokens.length) * 100);
+      if (pct > bestPct) bestPct = pct;
+    }
+    return bestPct;
+  }
+
+  function splitIntoLines(mod) {
+    const lines = [];
+    (mod.paragraphs || []).forEach((p) => {
+      const sents = p.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/);
+      sents.forEach((s) => {
+        const clean = s.trim();
+        if (clean.length > 3) lines.push(clean);
+      });
+    });
+    (mod.bullets || []).forEach((b) => {
+      const clean = b.trim();
+      if (clean.length > 3) lines.push(clean);
+    });
+    return lines;
+  }
+
+  function updateCoachUI(status, statusClass = 'pill-gold', heard = null) {
+    el('coachTitle').textContent = coachTitle;
+    el('coachCounter').textContent = `Line ${Math.min(coachIdx + 1, coachLines.length)} of ${coachLines.length}`;
+    const pct = coachLines.length ? Math.round((coachIdx / coachLines.length) * 100) : 0;
+    el('coachProgress').style.width = `${pct}%`;
+    el('coachLineText').textContent = coachLines[coachIdx] || 'Confession complete. Amen!';
+    const st = el('coachStatus');
+    st.className = `pill ${statusClass}`;
+    st.textContent = status;
+    if (heard !== null) el('coachHeardText').textContent = heard;
+  }
+
+  function speakCurrentCoachLine() {
+    if (!coachActive) return;
+    clearTimeout(coachAdvanceTimer);
+    if (coachIdx >= coachLines.length) {
+      el('coachProgress').style.width = '100%';
+      updateCoachUI('Completed! Amen.', 'pill-emerald', 'You finished every line of this confession.');
+      coachChime(780, 0.3);
+      return;
+    }
+    const line = coachLines[coachIdx];
+    updateCoachUI('Coach speaking...', 'pill-gold', 'Listen carefully, then repeat aloud...');
+    coachUttCounter += 1;
+    const uttId = `coach_${coachUttCounter}`;
+
+    if (hasNative()) {
+      window.AndroidBridge.stopSpeechConfirm();
+      window.AndroidBridge.speakCoachLine(line, ttsRate, uttId);
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(line);
+      u.rate = ttsRate;
+      u.onend = () => onCoachLineSpoken();
+      u.onerror = () => onCoachLineSpoken();
+      window.speechSynthesis.speak(u);
+    } else {
+      onCoachLineSpoken();
+    }
+  }
+
+  function onCoachLineSpoken() {
+    if (!coachActive) return;
+    if (coachManualMode) {
+      updateCoachUI('Your turn: Repeat aloud', 'pill-emerald', 'Say the line aloud, then tap "I Said It".');
+      return;
+    }
+    if (hasNative()) {
+      updateCoachUI('Your turn: Repeat aloud!', 'pill-emerald', 'Listening for your voice...');
+      coachChime(520, 0.12);
+      window.AndroidBridge.startSpeechConfirm();
+    } else {
+      updateCoachUI('Your turn: Repeat aloud', 'pill-emerald', 'Say the line aloud, then tap "I Said It".');
+    }
+  }
+
+  function handleConfirmed(pct, bestText) {
+    if (!coachActive) return;
+    if (hasNative()) window.AndroidBridge.stopSpeechConfirm();
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    coachChime(720, 0.2);
+    updateCoachUI(`Confirmed (${pct}%)`, 'pill-emerald', bestText || 'Verified! Moving to next line...');
+    clearTimeout(coachAdvanceTimer);
+    coachAdvanceTimer = setTimeout(() => {
+      coachIdx += 1;
+      speakCurrentCoachLine();
+    }, 900);
+  }
+
+  function startCoachForModules(mods, title) {
+    coachLines = [];
+    mods.forEach((m) => coachLines.push(...splitIntoLines(m)));
+    if (!coachLines.length) return AppUI.toast('No confession lines found.');
+    coachTitle = title;
+    coachIdx = 0;
+    coachActive = true;
+    renderAllSpeedPills();
+    if (el('confDialog').open) el('confDialog').close();
+    if (!el('coachDialog').open) el('coachDialog').showModal();
+    speakCurrentCoachLine();
+  }
+
+  function stopCoach(closeModal = false) {
+    coachActive = false;
+    clearTimeout(coachAdvanceTimer);
+    if (hasNative()) {
+      window.AndroidBridge.stopSpeech();
+      window.AndroidBridge.stopSpeechConfirm();
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (closeModal && el('coachDialog').open) el('coachDialog').close();
+  }
+
+  // Native callbacks from MainActivity.kt
+  window.onNativeTtsDone = (uttId) => {
+    if (coachActive && String(uttId).startsWith('coach_')) {
+      onCoachLineSpoken();
+    }
+  };
+
+  window.onNativeSpeechPartial = (text) => {
+    if (!coachActive) return;
+    el('coachHeardText').textContent = text;
+  };
+
+  window.onNativeSpeechResult = (alternatives) => {
+    if (!coachActive) return;
+    const target = coachLines[coachIdx] || '';
+    const pct = matchSpokenLine(target, alternatives);
+    const best = Array.isArray(alternatives) && alternatives.length ? alternatives[0] : '';
+    if (pct >= 55) {
+      handleConfirmed(pct, best);
+    } else {
+      coachChime(320, 0.2);
+      updateCoachUI(`Repeat line (${pct}% matched)`, 'pill-danger', `"${best || 'Not clear'}" - try again.`);
+      clearTimeout(coachAdvanceTimer);
+      coachAdvanceTimer = setTimeout(() => {
+        if (coachActive && !coachManualMode && hasNative()) {
+          window.AndroidBridge.startSpeechConfirm();
+        }
+      }, 1100);
+    }
+  };
+
+  window.onNativeSpeechError = (code) => {
+    if (!coachActive) return;
+    if (code === 2 || code === 1) {
+      updateCoachUI('Offline: Tap "I Said It" or enable manual mode', 'pill-danger', 'Speech recognition needs internet on this phone.');
+    } else if (code === 6 || code === 7) {
+      updateCoachUI('Did not catch that. Tap Listen Again', 'pill-gold', 'Speak clearly closer to your phone microphone.');
+    } else {
+      updateCoachUI('Mic/speech unavailable (use I Said It)', 'pill-gold', `Code ${code}: tap "I Said It" after repeating.`);
+    }
+  };
 
   async function ensureKJV() {
     if (kjv) return kjv;
@@ -59,8 +301,7 @@ const BibleUI = (() => {
   function populateChapters() {
     const sel = el('bibleChapter');
     sel.innerHTML = '';
-    const chaps = kjv[curBookIdx].chapters;
-    chaps.forEach((_, idx) => {
+    kjv[curBookIdx].chapters.forEach((_, idx) => {
       const opt = document.createElement('option');
       opt.value = idx;
       opt.textContent = `Ch ${idx + 1}`;
@@ -168,13 +409,12 @@ const BibleUI = (() => {
 
   function toggleReadAloud() {
     const btn = el('btnReadChapAudio');
-    const isNative = !!(window.AndroidBridge && window.AndroidBridge.isNative());
-    if (!isNative && !('speechSynthesis' in window)) {
+    if (!hasNative() && !('speechSynthesis' in window)) {
       return AppUI.toast('Read-Aloud voice is not available on this device.');
     }
     if (!kjv) return;
     if (readingTTS) {
-      if (isNative) window.AndroidBridge.stopSpeech();
+      if (hasNative()) window.AndroidBridge.stopSpeech();
       else window.speechSynthesis.cancel();
       readingTTS = false;
       btn.textContent = 'Listen Chapter';
@@ -183,20 +423,47 @@ const BibleUI = (() => {
     const book = kjv[curBookIdx];
     const verses = book.chapters[curChapIdx] || [];
     const text = `${book.name}, chapter ${curChapIdx + 1}. ` + verses.join(' ');
-    if (isNative) {
+    if (hasNative()) {
       readingTTS = true;
       btn.textContent = 'Stop Audio';
-      window.AndroidBridge.speakText(text, 0.94);
+      window.AndroidBridge.speakText(text, ttsRate);
       return;
     }
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.94;
+    u.rate = ttsRate;
     u.onend = () => { readingTTS = false; btn.textContent = 'Listen Chapter'; };
     u.onerror = () => { readingTTS = false; btn.textContent = 'Listen Chapter'; };
     window.speechSynthesis.cancel();
     readingTTS = true;
     btn.textContent = 'Stop Audio';
     window.speechSynthesis.speak(u);
+  }
+
+  function toggleConfContinuous() {
+    const btn = el('btnListenConfModule');
+    if (!conf) return;
+    if (confContinuousTTS) {
+      if (hasNative()) window.AndroidBridge.stopSpeech();
+      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      confContinuousTTS = false;
+      btn.textContent = 'Listen Continuous';
+      return;
+    }
+    const mod = conf.modules.find((m) => m.id === curModId) || conf.modules[0];
+    const text = `${mod.title}. ${splitIntoLines(mod).join(' ')}`;
+    if (hasNative()) {
+      confContinuousTTS = true;
+      btn.textContent = 'Stop Listening';
+      window.AndroidBridge.speakText(text, ttsRate);
+    } else if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = ttsRate;
+      u.onend = () => { confContinuousTTS = false; btn.textContent = 'Listen Continuous'; };
+      window.speechSynthesis.cancel();
+      confContinuousTTS = true;
+      btn.textContent = 'Stop Listening';
+      window.speechSynthesis.speak(u);
+    }
   }
 
   function switchSub(sub) {
@@ -239,41 +506,38 @@ const BibleUI = (() => {
     });
   }
 
+  function getTodayModules() {
+    if (!conf) return [];
+    const today = ScheduleEngine.getToday();
+    const ids = today ? today.day.confessionModules : ['cardinal', 'ministry', 'body'];
+    return ids.map((id) => conf.modules.find((x) => x.id === id)).filter(Boolean);
+  }
+
   function openTodayConfModal() {
     if (!conf) return;
     const today = ScheduleEngine.getToday();
-    const ids = today ? today.day.confessionModules : ['cardinal', 'ministry', 'body'];
+    const mods = getTodayModules();
     el('confModalTitle').textContent = `${today ? today.day.label : 'Today'}: Speak Aloud`;
     const body = el('confModalBody');
-    body.innerHTML = ids.map((id) => {
-      const m = conf.modules.find((x) => x.id === id);
-      if (!m) return '';
-      return `<div class="mb-2"><div class="eyebrow">${m.title}</div><div class="mt-1">${m.paragraphs.map((p) => `<p>${p}</p>`).join('')}</div></div>`;
-    }).join('<hr style="border-color:var(--border);margin:14px 0;">');
+    body.innerHTML = mods.map((m) =>
+      `<div class="mb-2"><div class="eyebrow">${m.title}</div><div class="mt-1">${m.paragraphs.map((p) => `<p>${p}</p>`).join('')}</div></div>`
+    ).join('<hr style="border-color:var(--border);margin:14px 0;">');
     el('confDialog').showModal();
   }
 
   async function init() {
     highlights = await AppDB.getKV('bibleHighlights', {});
+    ttsRate = await AppDB.getKV('ttsRate', 1.0);
+    coachManualMode = await AppDB.getKV('coachManualMode', false);
     const resp = await fetch('./data/confessions.json');
     conf = await resp.json();
     renderConfPills();
     renderConfModule();
+    renderAllSpeedPills();
 
-    document.querySelectorAll('#wordSubTabs .seg-btn').forEach((b) => {
-      b.addEventListener('click', () => switchSub(b.dataset.sub));
-    });
-
-    el('bibleBook').addEventListener('change', (e) => {
-      curBookIdx = Number(e.target.value);
-      curChapIdx = 0;
-      populateChapters();
-      renderChapter();
-    });
-    el('bibleChapter').addEventListener('change', (e) => {
-      curChapIdx = Number(e.target.value);
-      renderChapter();
-    });
+    document.querySelectorAll('#wordSubTabs .seg-btn').forEach((b) => b.addEventListener('click', () => switchSub(b.dataset.sub)));
+    el('bibleBook').addEventListener('change', (e) => { curBookIdx = Number(e.target.value); curChapIdx = 0; populateChapters(); renderChapter(); });
+    el('bibleChapter').addEventListener('change', (e) => { curChapIdx = Number(e.target.value); renderChapter(); });
     el('btnPrevChap').addEventListener('click', () => {
       if (!kjv) return;
       if (curChapIdx > 0) curChapIdx--;
@@ -298,11 +562,44 @@ const BibleUI = (() => {
       if (window.TrackerUI) TrackerUI.refresh();
       AppUI.toast('Logged 20 mins of Bible reading!');
     });
+
+    el('btnStartConfCoach').addEventListener('click', () => {
+      const mod = conf.modules.find((m) => m.id === curModId) || conf.modules[0];
+      startCoachForModules([mod], mod.title);
+    });
+    el('btnListenConfModule').addEventListener('click', toggleConfContinuous);
+    el('btnModalStartCoach').addEventListener('click', () => {
+      const today = ScheduleEngine.getToday();
+      startCoachForModules(getTodayModules(), `${today ? today.day.label : 'Today'}'s Confessions`);
+    });
     el('btnCloseConf').addEventListener('click', () => el('confDialog').close());
+
+    el('btnCloseCoach').addEventListener('click', () => stopCoach(true));
+    el('btnCoachStop').addEventListener('click', () => stopCoach(true));
+    el('btnCoachReplay').addEventListener('click', speakCurrentCoachLine);
+    el('btnCoachListenAgain').addEventListener('click', () => {
+      if (!coachActive) return;
+      if (hasNative()) {
+        updateCoachUI('Your turn: Repeat aloud!', 'pill-emerald', 'Listening for your voice...');
+        window.AndroidBridge.startSpeechConfirm();
+      }
+    });
+    el('btnCoachConfirmManual').addEventListener('click', () => handleConfirmed(100, 'Confirmed manually.'));
+    el('btnCoachSkip').addEventListener('click', () => {
+      clearTimeout(coachAdvanceTimer);
+      coachIdx += 1;
+      speakCurrentCoachLine();
+    });
+    el('chkCoachManualMode').checked = coachManualMode;
+    el('chkCoachManualMode').addEventListener('change', async (e) => {
+      coachManualMode = e.target.checked;
+      await AppDB.setKV('coachManualMode', coachManualMode);
+    });
+    el('coachDialog').addEventListener('close', () => stopCoach(false));
 
     await ensureKJV();
     renderChapter();
   }
 
-  return { init, switchSub, openTodayConfModal, jumpToRef };
+  return { init, switchSub, openTodayConfModal, jumpToRef, getRate, renderAllSpeedPills };
 })();
