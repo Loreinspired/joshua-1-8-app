@@ -214,6 +214,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ) {
             needed.add(Manifest.permission.POST_NOTIFICATIONS)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
         if (needed.isNotEmpty()) {
             permissionLauncher.launch(needed.toTypedArray())
         }
@@ -451,7 +457,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         instanceFollowRedirects = false
                         connectTimeout = 20000
                         readTimeout = 30000
-                        setRequestProperty("User-Agent", "Joshua18Command/1.2")
+                        setRequestProperty("User-Agent", "Joshua18Command/1.3")
                     }
                     val code = conn.responseCode
                     if (code in 301..308 && redirects < 6) {
@@ -611,6 +617,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val safe = id.replace(Regex("[^a-zA-Z0-9_-]"), "")
             val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
             return sp.getInt("pos_$safe", 0) / 1000
+        }
+
+        @JavascriptInterface
+        fun getBluetoothAutoPlay(): Boolean {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            return sp.getBoolean("bt_autoplay", true)
+        }
+
+        @JavascriptInterface
+        fun setBluetoothAutoPlay(enabled: Boolean) {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            sp.edit().putBoolean("bt_autoplay", enabled).apply()
         }
 
         // TTS & HD Voice Picker

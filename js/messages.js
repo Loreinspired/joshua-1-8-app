@@ -372,6 +372,21 @@ const MessagesUI = (() => {
       AppUI.toast(`Attached ${file.name} offline!`);
     });
 
+    const btRow = el('btAutoPlayRow');
+    const btChk = el('chkBtAutoPlay');
+    if (btRow && btChk) {
+      if (hasNative() && window.AndroidBridge.getBluetoothAutoPlay) {
+        btRow.classList.remove('hidden');
+        try { btChk.checked = !!window.AndroidBridge.getBluetoothAutoPlay(); } catch (_) {}
+        btChk.addEventListener('change', () => {
+          try { window.AndroidBridge.setBluetoothAutoPlay(btChk.checked); } catch (_) {}
+          AppUI.toast(btChk.checked ? 'Bluetooth auto-play enabled.' : 'Bluetooth auto-play turned off.');
+        });
+      } else {
+        btRow.classList.add('hidden');
+      }
+    }
+
     await initJournal();
     renderActive();
   }

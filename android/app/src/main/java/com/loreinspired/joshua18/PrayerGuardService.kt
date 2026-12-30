@@ -43,6 +43,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
         const val EXTRA_JSON = "json"
         private const val TARGET_SEC = 60 * 60
         private const val LAP_SEC = 15 * 60
+        @Volatile var isRunning: Boolean = false
     }
 
     private var mode = "strict"
@@ -110,6 +111,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
     private fun startGuard() {
         if (running) return
         running = true
+        isRunning = true
         elapsedSec = 0
         silenceSec = 0
         resets = 0
@@ -384,6 +386,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
 
     private fun stopGuard() {
         running = false
+        isRunning = false
         workerThread?.interrupt()
         workerThread = null
         micThread?.interrupt()
@@ -399,6 +402,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
 
     override fun onDestroy() {
         running = false
+        isRunning = false
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()

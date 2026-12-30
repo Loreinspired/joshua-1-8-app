@@ -5,11 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.os.Build
@@ -19,6 +22,7 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
@@ -29,6 +33,7 @@ class SermonAudioService : Service() {
         const val CHANNEL_ID = "joshua18_sermon"
         const val NOTIF_ID = 109
         const val ACTION_PLAY = "com.loreinspired.joshua18.SERMON_PLAY"
+        const val ACTION_BT_RESUME = "com.loreinspired.joshua18.SERMON_BT_RESUME"
         const val ACTION_PAUSE = "com.loreinspired.joshua18.SERMON_PAUSE"
         const val ACTION_TOGGLE = "com.loreinspired.joshua18.SERMON_TOGGLE"
         const val ACTION_SEEK = "com.loreinspired.joshua18.SERMON_SEEK"
@@ -38,6 +43,9 @@ class SermonAudioService : Service() {
         const val ACTION_STATE = "com.loreinspired.joshua18.SERMON_STATE"
         const val EXTRA_JSON = "json"
         const val PREFS_NAME = "joshua18_sermon_prefs"
+        const val DEFAULT_SERMON_ID = "prayer-catalyst"
+        const val DEFAULT_SERMON_TITLE = "Prayer Catalyst"
+        const val DEFAULT_SERMON_URL = "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/prayer-catalyst.mp3"
     }
 
     private lateinit var prefs: SharedPreferences
@@ -72,10 +80,24 @@ class SermonAudioService : Service() {
         }
     }
 
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
+                handlePause()
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         createChannel()
+        ContextCompat.registerReceiver(
+            this,
+            becomingNoisyReceiver,
+            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -89,6 +111,13 @@ class SermonAudioService : Service() {
                 val seekSec = intent.getIntExtra("seekSec", -1)
                 val speed = intent.getFloatExtra("speed", currentSpeed)
                 handlePlayOrResume(id, title, url, seekSec, speed)
+            }
+            ACTION_BT_RESUME -> {
+                val id = prefs.getString("last_sermon_id", DEFAULT_SERMON_ID) ?: DEFAULT_SERMON_ID
+                val title = prefs.getString("last_sermon_title", DEFAULT_SERMON_TITLE) ?: DEFAULT_SERMON_TITLE
+                val url = prefs.getString("last_sermon_url", DEFAULT_SERMON_URL) ?: DEFAULT_SERMON_URL
+                val speed = prefs.getFloat("last_sermon_speed", 1.0f)
+                handlePlayOrResume(id, title, url, -1, speed)
             }
             ACTION_PAUSE -> handlePause()
             ACTION_TOGGLE -> {
@@ -134,6 +163,12 @@ class SermonAudioService : Service() {
 
     private fun handlePlayOrResume(id: String, title: String, url: String, seekSec: Int, speed: Float) {
         currentSpeed = speed.coerceIn(0.6f, 2.0f)
+        prefs.edit()
+            .putString("last_sermon_id", id)
+            .putString("last_sermon_title", title)
+            .putString("last_sermon_url", url)
+            .putFloat("last_sermon_speed", currentSpeed)
+            .apply()
         startForegroundCompat(title, "Preparing audio...")
 
         // Same sermon already prepared: NEVER reload, resume from exact paused millisecond!
@@ -399,6 +434,7 @@ class SermonAudioService : Service() {
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(becomingNoisyReceiver) } catch (_: Exception) {}
         handler.removeCallbacks(ticker)
         saveCurrentPos()
         releasePlayer()
