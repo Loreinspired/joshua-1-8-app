@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -49,6 +50,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private lateinit var sermonsDir: File
+    private var webPageLoaded = false
+    private var pendingOpenView: String? = null
+    private var pendingSharedJs: String? = null
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -87,6 +91,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private val syncStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val json = intent?.getStringExtra(SermonSyncManager.EXTRA_JSON) ?: return
+            runOnUiThread {
+                webView.evaluateJavascript(
+                    "if (window.onNativeSyncStatus) window.onNativeSyncStatus($json);",
+                    null
+                )
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,6 +112,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         requestRuntimePermissions()
         AlarmScheduler.scheduleAll(this)
+        SermonSyncManager.triggerSyncService(this, force = false)
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -119,6 +136,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                webPageLoaded = true
+                flushPendingIntentActions()
+            }
+
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest
@@ -197,8 +220,94 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             IntentFilter(SermonAudioService.ACTION_STATE),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        ContextCompat.registerReceiver(
+            this,
+            syncStateReceiver,
+            IntentFilter(SermonSyncManager.ACTION_SYNC_UPDATE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
 
+        handleIncomingIntent(intent)
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val openView = intent.getStringExtra("openView")
+        if (!openView.isNullOrBlank()) {
+            pendingOpenView = openView
+            if (webPageLoaded) flushPendingIntentActions()
+        }
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("audio/") == true) {
+            @Suppress("DEPRECATION")
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            } else {
+                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            }
+            if (uri != null) {
+                importSharedAudio(uri)
+            }
+        }
+    }
+
+    private fun importSharedAudio(uri: Uri) {
+        Thread {
+            try {
+                var displayName = "Telegram Sermon.mp3"
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) {
+                            val name = c.getString(idx)
+                            if (!name.isNullOrBlank()) displayName = name
+                        }
+                    }
+                }
+                val fileId = "shared_${System.currentTimeMillis()}"
+                val outFile = File(sermonsDir, "$fileId.mp3")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output, 16 * 1024)
+                    }
+                }
+                if (outFile.exists() && outFile.length() > 1024L) {
+                    val localUrl = "https://appassets.androidplatform.net/sermons/$fileId.mp3"
+                    val qId = JSONObject.quote(fileId)
+                    val qName = JSONObject.quote(displayName)
+                    val qUrl = JSONObject.quote(localUrl)
+                    val js = "if (window.onNativeSharedAudio) window.onNativeSharedAudio($qId, $qName, $qUrl);"
+                    runOnUiThread {
+                        if (webPageLoaded) webView.evaluateJavascript(js, null)
+                        else pendingSharedJs = js
+                    }
+                }
+            } catch (_: Exception) {}
+        }.start()
+    }
+
+    private fun flushPendingIntentActions() {
+        val view = pendingOpenView
+        if (view != null) {
+            pendingOpenView = null
+            if (view == "reality") {
+                webView.evaluateJavascript(
+                    "if (window.openRealityReview) window.openRealityReview();",
+                    null
+                )
+            }
+        }
+        val sharedJs = pendingSharedJs
+        if (sharedJs != null) {
+            pendingSharedJs = null
+            webView.evaluateJavascript(sharedJs, null)
+        }
     }
 
     private fun requestRuntimePermissions() {
@@ -513,6 +622,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         try { unregisterReceiver(prayerStateReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(sermonStateReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(syncStateReceiver) } catch (_: Exception) {}
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         tts?.stop()
         tts?.shutdown()
@@ -629,6 +739,48 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         fun setBluetoothAutoPlay(enabled: Boolean) {
             val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
             sp.edit().putBoolean("bt_autoplay", enabled).apply()
+        }
+
+        // Background Sermon Auto-Sync & Live Catalogue
+        @JavascriptInterface
+        fun getCachedCatalogJson(): String = SermonSyncManager.getCachedCatalogJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun getAutoSyncEnabled(): Boolean {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            return sp.getBoolean(SermonSyncManager.PREF_AUTO_SYNC, true)
+        }
+
+        @JavascriptInterface
+        fun setAutoSyncEnabled(enabled: Boolean) {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            sp.edit().putBoolean(SermonSyncManager.PREF_AUTO_SYNC, enabled).apply()
+        }
+
+        @JavascriptInterface
+        fun getLastSyncStatus(): String {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            return sp.getString(SermonSyncManager.PREF_LAST_SYNC_STATUS, "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun syncSermonsNow() {
+            SermonSyncManager.triggerSyncService(this@MainActivity, force = true)
+        }
+
+        // Google Calendar deep-link
+        @JavascriptInterface
+        fun openGoogleCalendar() {
+            try {
+                val calIntent = Intent(Intent.ACTION_VIEW, Uri.parse("content://com.android.calendar/time/${System.currentTimeMillis() + 86400000L}")).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(calIntent)
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calendar.google.com")))
+                } catch (_: Exception) {}
+            }
         }
 
         // TTS & HD Voice Picker

@@ -88,5 +88,31 @@ const ScheduleEngine = (() => {
     return { wat, day, blocks, active, next, focus, isNow, countdown };
   }
 
-  return { init, getWATNow, getToday, formatTime };
+  function getTomorrow() {
+    if (!data) return null;
+    const now = new Date(Date.now() + 86400000);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Lagos',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short'
+    }).formatToParts(now);
+    const map = {};
+    for (const p of parts) map[p.type] = p.value;
+    const dayKey = map.weekday.toLowerCase().slice(0, 3);
+    const dateKey = `${map.year}-${map.month}-${map.day}`;
+    const day = data.days[dayKey] || data.days.thu;
+    const blocks = day.blocks.map((b) => ({
+      ...b,
+      startMins: toMins(b.start),
+      endMins: toMins(b.end),
+      rangeLabel: `${formatTime(b.start)} - ${formatTime(b.end)}`
+    }));
+    const isWeekday = !['sat', 'sun'].includes(dayKey);
+    const plannedMins = blocks.reduce((acc, b) => acc + Math.max(0, b.endMins - b.startMins), 0);
+    return { dateKey, dayKey, day, blocks, isWeekday, plannedMins };
+  }
+
+  return { init, getWATNow, getToday, getTomorrow, formatTime };
 })();

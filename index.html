@@ -56,10 +56,17 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="eyebrow">7-DAY STREAK</span>
-          <span class="dim" id="todaySleepLabel">Target: 6.75 to 7.5 hrs</span>
+          <span class="eyebrow">VISUAL REALITY CHECK (PLANNED VS ACTUAL)</span>
+          <span class="pill pill-gold" id="todayRealismBadge">0% today</span>
         </div>
         <div class="streak-grid" id="nowStreaks"></div>
+        <div id="todayBudgetBars" class="mt-2"></div>
+        <div class="eyebrow mt-2" style="font-size:10px;">14-DAY REALISM HEATMAP</div>
+        <div class="heatmap-grid" id="nowHeatmap"></div>
+        <div class="card-header mt-2" style="margin-bottom:0;">
+          <span class="dim" id="todaySleepLabel">Target: 6.75 to 7.5 hrs</span>
+          <button class="btn btn-sm btn-primary" id="btnOpenRealityReview">Nightly Reality Review</button>
+        </div>
       </div>
 
       <div class="card">
@@ -247,6 +254,14 @@
             <input type="checkbox" id="chkBtAutoPlay" checked>
             <span>Auto-play sermon on Bluetooth connect &amp; pause on disconnect</span>
           </label>
+          <label class="check-item mt-1" id="autoSyncRow" style="margin-bottom:0;">
+            <input type="checkbox" id="chkAutoSync" checked>
+            <span>Auto-download today's &amp; tomorrow's sermon (Wi-Fi or mobile data)</span>
+          </label>
+          <div class="btn-row mt-1">
+            <button class="btn btn-sm" id="btnSyncNow">Sync Sermons Now</button>
+          </div>
+          <p class="dim" id="msgSyncStatus"></p>
           <p class="dim" id="msgImportStatus"></p>
         </div>
       </div>
@@ -434,22 +449,48 @@
   <dialog id="progressDialog">
     <div class="dialog-head">
       <div>
-        <div class="eyebrow">PROGRESS &amp; SETTINGS</div>
+        <div class="eyebrow">NIGHTLY REALITY &amp; TIME-BUDGET REVIEW</div>
         <h3 style="font-size:15px;">Accountability Dashboard</h3>
       </div>
       <button class="icon-btn" id="btnCloseProgress" aria-label="Close settings">✕</button>
     </div>
     <div class="dialog-body">
+      <div id="realityVerdictBox" class="verdict-box"></div>
       <div id="progressStats"></div>
-      <div class="field mt-2">
-        <label for="sleepInput">Last Night's Sleep (hours)</label>
-        <div class="btn-row">
-          <input type="number" step="0.25" min="2" max="12" id="sleepInput" class="input" value="7.0">
-          <button class="btn btn-sm btn-primary" id="btnSaveSleep">Save</button>
+      <div class="eyebrow mt-2" style="font-size:10px;">14-DAY VISUAL HEATMAP</div>
+      <div class="heatmap-grid" id="modalHeatmap"></div>
+
+      <div class="card mt-2" style="background:var(--bg-elevated);">
+        <div class="eyebrow mb-2">NIGHTLY BEFORE-BED CHECK-IN</div>
+        <div class="pill-row" id="realityRatingPills">
+          <button class="pill active" data-rating="on_budget">On Budget</button>
+          <button class="pill" data-rating="stretched">Stretched</button>
+          <button class="pill" data-rating="overloaded">Overloaded (Trim Tomorrow)</button>
         </div>
+        <div class="field mt-1">
+          <label for="realityNoteInput">What slipped today, or what will I adjust tomorrow?</label>
+          <input type="text" id="realityNoteInput" class="input" placeholder="e.g. Court ran late; start Hour 2 at 7:45 PM tomorrow.">
+        </div>
+        <div class="field">
+          <label for="sleepInput">Last Night's Sleep (hours)</label>
+          <input type="number" step="0.25" min="2" max="12" id="sleepInput" class="input" value="7.0">
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-sm btn-primary" id="btnSaveSleep">Save Sleep</button>
+          <button class="btn btn-sm btn-emerald" id="btnSaveRealityCheck">Save Nightly Check-In</button>
+        </div>
+        <div id="realityHistoryList" class="mt-2"></div>
       </div>
+
       <div class="card" style="background:var(--bg-elevated);">
-        <div class="eyebrow mb-2">NOTIFICATIONS &amp; BACKUP</div>
+        <div class="eyebrow mb-2">TOMORROW'S TIME BUDGET &amp; CALENDAR CHECK</div>
+        <div id="tomorrowPreview" class="muted"></div>
+        <button class="btn btn-sm btn-primary btn-block mt-2" id="btnOpenGCal">Open Google Calendar (Check Tomorrow's Invites)</button>
+      </div>
+
+      <div class="card" style="background:var(--bg-elevated);">
+        <div class="eyebrow mb-2">AUTO-SYNC, NOTIFICATIONS &amp; BACKUP</div>
+        <button class="btn btn-sm btn-block mb-2 hidden" id="btnSettingsSyncNow">Sync NRCC Sermons Now (Wi-Fi or Mobile Data)</button>
         <button class="btn btn-sm btn-block mb-2" id="btnEnableNotif">Enable Block Notifications</button>
         <button class="btn btn-sm btn-block mb-2" id="btnOpenVoicePickerSet">Voice &amp; Reading Tone (HD Voices)</button>
         <button class="btn btn-sm btn-block mb-2 hidden" id="btnAndroidBattery">Redmi A3 Battery Settings (Keep 4 AM Alarms Active)</button>

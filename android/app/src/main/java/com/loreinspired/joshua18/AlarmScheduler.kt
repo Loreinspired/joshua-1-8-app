@@ -61,7 +61,23 @@ object AlarmScheduler {
         // Sunday (recovery morning)
         WeeklyAlarm(701, Calendar.SUNDAY, 6, 0, "Hour 1: Tongues & Thanksgiving", "Thanksgiving + My Spiritual Realities."),
         WeeklyAlarm(702, Calendar.SUNDAY, 16, 0, "Hour 2: Sunday Word Meditation", "Re-read morning scriptures and log 3-line note."),
-        WeeklyAlarm(703, Calendar.SUNDAY, 19, 30, "Track C: Love Letter & Weekly Review", "Unhurried letter + 9:00 PM lights out.")
+        WeeklyAlarm(703, Calendar.SUNDAY, 19, 30, "Track C: Love Letter & Weekly Review", "Unhurried letter + 9:00 PM lights out."),
+        // Nightly Reality Check (Before Bed)
+        WeeklyAlarm(801, Calendar.MONDAY, 21, 15, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        WeeklyAlarm(802, Calendar.TUESDAY, 21, 15, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        WeeklyAlarm(803, Calendar.WEDNESDAY, 21, 15, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        WeeklyAlarm(804, Calendar.THURSDAY, 23, 0, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        WeeklyAlarm(805, Calendar.FRIDAY, 21, 15, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        WeeklyAlarm(806, Calendar.SATURDAY, 23, 0, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        WeeklyAlarm(807, Calendar.SUNDAY, 20, 45, "Nightly Reality Check (Before Bed)", "Review Planned vs Actual today, check tomorrow's calendar, and keep your time budget realistic."),
+        // Silent 3:30 AM WAT Daily Sermon Auto-Sync (Wi-Fi or mobile data)
+        WeeklyAlarm(901, Calendar.MONDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        WeeklyAlarm(902, Calendar.TUESDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        WeeklyAlarm(903, Calendar.WEDNESDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        WeeklyAlarm(904, Calendar.THURSDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        WeeklyAlarm(905, Calendar.FRIDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        WeeklyAlarm(906, Calendar.SATURDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        WeeklyAlarm(907, Calendar.SUNDAY, 3, 30, "AUTO_SYNC", "Background sermon sync")
     )
 
     fun scheduleAll(context: Context) {

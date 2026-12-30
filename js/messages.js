@@ -14,6 +14,7 @@ const MessagesUI = (() => {
   let nativeCurSec = 0;
   let scrubbing = false;
 
+  const LIVE_CATALOG_URL = 'https://loreinspired.github.io/joshua-1-8-app/data/messages.json';
   const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative() && window.AndroidBridge.sermonPlayOrResume);
   function el(id) { return document.getElementById(id); }
 
@@ -25,18 +26,45 @@ const MessagesUI = (() => {
   }
 
   function pickDefaultSermon() {
-    if (!msgData) return;
+    if (!msgData || !Array.isArray(msgData.sermons) || !msgData.sermons.length) return;
     const todayKey = ScheduleEngine.getWATNow().dateKey;
-    if (todayKey <= '2027-01-01') activeId = 'prayer-catalyst';
-    else if (todayKey <= '2027-01-04') activeId = 'men-of-like-passion';
-    else if (todayKey <= '2027-01-07') activeId = 'dynamic-works-of-prayer';
-    else if (todayKey <= '2027-01-10') activeId = 'enlargement-1';
-    else if (todayKey <= '2027-01-13') activeId = 'enlargement-2';
-    else if (todayKey <= '2027-01-16') activeId = 'be-strong-1';
-    else if (todayKey <= '2027-01-19') activeId = 'be-strong-2';
-    else if (todayKey <= '2027-01-22') activeId = 'be-strong-3';
-    else if (todayKey <= '2027-01-25') activeId = 'pressures-and-burdens';
-    else activeId = 'prayer-catalyst';
+    const matched = msgData.sermons.find((s) => s.startDate && s.endDate && todayKey >= s.startDate && todayKey <= s.endDate);
+    if (matched) {
+      activeId = matched.id;
+      return;
+    }
+    const withAudio = msgData.sermons.find((s) => s.audioUrl);
+    activeId = withAudio ? withAudio.id : msgData.sermons[0].id;
+  }
+
+  async function loadCatalogData() {
+    // 1. Android native cached catalog (updated in background by SermonSyncService)
+    if (hasNative() && window.AndroidBridge.getCachedCatalogJson) {
+      try {
+        const cached = window.AndroidBridge.getCachedCatalogJson();
+        if (cached && cached.length > 50) {
+          const parsed = JSON.parse(cached);
+          if (parsed && Array.isArray(parsed.sermons) && parsed.sermons.length) {
+            return parsed;
+          }
+        }
+      } catch (_) {}
+    }
+    // 2. Live GitHub Pages catalog when in browser
+    if (!hasNative()) {
+      try {
+        const liveResp = await fetch(`${LIVE_CATALOG_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (liveResp.ok) {
+          const parsed = await liveResp.json();
+          if (parsed && Array.isArray(parsed.sermons) && parsed.sermons.length) {
+            return parsed;
+          }
+        }
+      } catch (_) {}
+    }
+    // 3. Bundled fallback
+    const resp = await fetch('./data/messages.json');
+    return await resp.json();
   }
 
   function savePosLocal(id, sec) {
@@ -285,10 +313,52 @@ const MessagesUI = (() => {
     });
   }
 
+  window.onNativeSyncStatus = async (st) => {
+    if (!st) return;
+    const statusEl = el('msgSyncStatus');
+    if (statusEl && st.status) statusEl.textContent = st.status;
+    const syncBtn = el('btnSyncNow');
+    if (syncBtn) syncBtn.textContent = st.downloading ? 'Syncing...' : 'Sync Sermons Now';
+    if (st.catalogUpdated) {
+      try {
+        msgData = await loadCatalogData();
+        renderActive();
+      } catch (_) {}
+    }
+    if (st.newlyDownloadedTitle) {
+      renderActive();
+      AppUI.toast(`Ready offline: ${st.newlyDownloadedTitle}`);
+    }
+  };
+
+  window.onNativeSharedAudio = (fileId, displayName, localUrl) => {
+    if (!msgData) return;
+    const cleanTitle = (displayName || 'Shared Telegram Sermon').replace(/\.(mp3|m4a|ogg|wav)$/i, '');
+    const existing = msgData.sermons.find((s) => s.id === fileId);
+    if (!existing) {
+      msgData.sermons.unshift({
+        id: fileId,
+        title: cleanTitle,
+        speaker: 'Imported from Telegram',
+        source: 'Telegram Share',
+        dates: ScheduleEngine.getWATNow().dateKey,
+        durationSec: 0,
+        audioUrl: localUrl,
+        segments: [{ part: 1, label: 'Part 1 (Start)', startSec: 0, endSec: 0 }]
+      });
+    }
+    activeId = fileId;
+    activePart = 1;
+    renderActive();
+    if (window.AppUI) {
+      AppUI.switchTab('messages');
+      AppUI.toast(`Imported from Telegram: ${cleanTitle}`);
+    }
+  };
+
   async function init() {
     positions = await AppDB.getKV('msgPositions', {});
-    const resp = await fetch('./data/messages.json');
-    msgData = await resp.json();
+    msgData = await loadCatalogData();
     pickDefaultSermon();
 
     const audio = el('nrccAudio');
@@ -385,6 +455,33 @@ const MessagesUI = (() => {
       } else {
         btRow.classList.add('hidden');
       }
+    }
+
+    const syncRow = el('autoSyncRow');
+    const syncChk = el('chkAutoSync');
+    const syncBtn = el('btnSyncNow');
+    const syncStatusEl = el('msgSyncStatus');
+    if (hasNative() && window.AndroidBridge.getAutoSyncEnabled) {
+      if (syncRow) syncRow.classList.remove('hidden');
+      if (syncBtn) syncBtn.classList.remove('hidden');
+      try { syncChk.checked = !!window.AndroidBridge.getAutoSyncEnabled(); } catch (_) {}
+      try {
+        const last = window.AndroidBridge.getLastSyncStatus();
+        if (syncStatusEl && last) syncStatusEl.textContent = last;
+      } catch (_) {}
+      syncChk.addEventListener('change', () => {
+        try { window.AndroidBridge.setAutoSyncEnabled(syncChk.checked); } catch (_) {}
+        AppUI.toast(syncChk.checked ? 'Auto-sync enabled (Wi-Fi or mobile data).' : 'Auto-sync paused.');
+      });
+      syncBtn.addEventListener('click', () => {
+        syncBtn.textContent = 'Syncing...';
+        try { window.AndroidBridge.syncSermonsNow(); } catch (_) {}
+        AppUI.toast('Checking for today\'s & tomorrow\'s sermons...');
+      });
+    } else {
+      if (syncRow) syncRow.classList.add('hidden');
+      if (syncBtn) syncBtn.classList.add('hidden');
+      if (syncStatusEl) syncStatusEl.textContent = 'Live catalogue active.';
     }
 
     await initJournal();

@@ -1,6 +1,8 @@
 {
+  "catalogVersion": "2027.01.4",
+  "updatedAt": "2026-12-30",
   "channelUrl": "https://t.me/Nrccmessages",
-  "savedHint": "Tap Save Offline on any streamed message to keep it on your Redmi A3 (zero data). For later messages, save the MP3 from @Nrccmessages on Telegram and tap Import MP3 below.",
+  "savedHint": "Today's and tomorrow's NRCC sermons auto-download in the background over Wi-Fi or mobile data. For any later message, share the MP3 straight from @Nrccmessages on Telegram to Joshua 1:8 Command.",
   "sermons": [
     {
       "id": "prayer-catalyst",
@@ -8,6 +10,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "Telegram Saved Messages (#18165)",
       "dates": "2026-12-30 to 2027-01-01",
+      "startDate": "2026-12-30",
+      "endDate": "2027-01-01",
       "durationSec": 3942,
       "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/prayer-catalyst.mp3",
       "segments": [
@@ -22,6 +26,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "Telegram Saved Messages (#18166)",
       "dates": "2027-01-02 to 2027-01-04",
+      "startDate": "2027-01-02",
+      "endDate": "2027-01-04",
       "durationSec": 4554,
       "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/men-of-like-passion.mp3",
       "segments": [
@@ -36,6 +42,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "Telegram Saved Messages (#18167)",
       "dates": "2027-01-05 to 2027-01-07",
+      "startDate": "2027-01-05",
+      "endDate": "2027-01-07",
       "durationSec": 3396,
       "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/dynamic-works-of-prayer.mp3",
       "segments": [
@@ -50,6 +58,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "@Nrccmessages (#13063)",
       "dates": "Bonus Thanksgiving Watch",
+      "startDate": "",
+      "endDate": "",
       "durationSec": 2556,
       "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/dancing-before-the-king.mp3",
       "segments": [
@@ -64,6 +74,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "@Nrccmessages",
       "dates": "Bonus Thanksgiving Watch",
+      "startDate": "",
+      "endDate": "",
       "durationSec": 4584,
       "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/why-we-should-give-thanks.mp3",
       "segments": [
@@ -76,98 +88,112 @@
       "id": "enlargement-1",
       "title": "The Protocol of Enlargement 1",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13059)",
+      "source": "@Nrccmessages (#13059, 25m preview)",
       "dates": "2027-01-08 to 2027-01-10",
-      "durationSec": 5064,
-      "audioUrl": "",
+      "startDate": "2027-01-08",
+      "endDate": "2027-01-10",
+      "durationSec": 1502,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/enlargement-1.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-28:00)", "startSec": 0, "endSec": 1680 },
-        { "part": 2, "label": "Part 2 (28:00-56:00)", "startSec": 1680, "endSec": 3360 },
-        { "part": 3, "label": "Part 3 (56:00-End)", "startSec": 3360, "endSec": 5064 }
+        { "part": 1, "label": "Part 1 (0:00-8:20)", "startSec": 0, "endSec": 500 },
+        { "part": 2, "label": "Part 2 (8:20-16:40)", "startSec": 500, "endSec": 1000 },
+        { "part": 3, "label": "Part 3 (16:40-End)", "startSec": 1000, "endSec": 1502 }
       ]
     },
     {
       "id": "enlargement-2",
       "title": "The Protocol of Enlargement 2",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13061)",
+      "source": "@Nrccmessages (#13061, 27m preview)",
       "dates": "2027-01-11 to 2027-01-13",
-      "durationSec": 5290,
-      "audioUrl": "",
+      "startDate": "2027-01-11",
+      "endDate": "2027-01-13",
+      "durationSec": 1633,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/enlargement-2.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-29:00)", "startSec": 0, "endSec": 1740 },
-        { "part": 2, "label": "Part 2 (29:00-58:00)", "startSec": 1740, "endSec": 3480 },
-        { "part": 3, "label": "Part 3 (58:00-End)", "startSec": 3480, "endSec": 5290 }
+        { "part": 1, "label": "Part 1 (0:00-9:00)", "startSec": 0, "endSec": 544 },
+        { "part": 2, "label": "Part 2 (9:00-18:00)", "startSec": 544, "endSec": 1088 },
+        { "part": 3, "label": "Part 3 (18:00-End)", "startSec": 1088, "endSec": 1633 }
       ]
     },
     {
       "id": "be-strong-1",
       "title": "Be Strong in the Lord 1",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13055)",
+      "source": "@Nrccmessages (#13055, 24m preview)",
       "dates": "2027-01-14 to 2027-01-16",
-      "durationSec": 5217,
-      "audioUrl": "",
+      "startDate": "2027-01-14",
+      "endDate": "2027-01-16",
+      "durationSec": 1415,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/be-strong-1.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-29:00)", "startSec": 0, "endSec": 1740 },
-        { "part": 2, "label": "Part 2 (29:00-58:00)", "startSec": 1740, "endSec": 3480 },
-        { "part": 3, "label": "Part 3 (58:00-End)", "startSec": 3480, "endSec": 5217 }
+        { "part": 1, "label": "Part 1 (0:00-7:50)", "startSec": 0, "endSec": 471 },
+        { "part": 2, "label": "Part 2 (7:50-15:40)", "startSec": 471, "endSec": 943 },
+        { "part": 3, "label": "Part 3 (15:40-End)", "startSec": 943, "endSec": 1415 }
       ]
     },
     {
       "id": "be-strong-2",
       "title": "Be Strong in the Lord 2",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13058)",
+      "source": "@Nrccmessages (#13058, 17m preview)",
       "dates": "2027-01-17 to 2027-01-19",
-      "durationSec": 4667,
-      "audioUrl": "",
+      "startDate": "2027-01-17",
+      "endDate": "2027-01-19",
+      "durationSec": 1045,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/be-strong-2.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-26:00)", "startSec": 0, "endSec": 1560 },
-        { "part": 2, "label": "Part 2 (26:00-52:00)", "startSec": 1560, "endSec": 3120 },
-        { "part": 3, "label": "Part 3 (52:00-End)", "startSec": 3120, "endSec": 4667 }
+        { "part": 1, "label": "Part 1 (0:00-5:50)", "startSec": 0, "endSec": 348 },
+        { "part": 2, "label": "Part 2 (5:50-11:40)", "startSec": 348, "endSec": 696 },
+        { "part": 3, "label": "Part 3 (11:40-End)", "startSec": 696, "endSec": 1045 }
       ]
     },
     {
       "id": "be-strong-3",
       "title": "Be Strong in the Lord 3",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13062)",
+      "source": "@Nrccmessages (#13062, 26m preview)",
       "dates": "2027-01-20 to 2027-01-22",
-      "durationSec": 5095,
-      "audioUrl": "",
+      "startDate": "2027-01-20",
+      "endDate": "2027-01-22",
+      "durationSec": 1589,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/be-strong-3.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-28:00)", "startSec": 0, "endSec": 1680 },
-        { "part": 2, "label": "Part 2 (28:00-56:00)", "startSec": 1680, "endSec": 3360 },
-        { "part": 3, "label": "Part 3 (56:00-End)", "startSec": 3360, "endSec": 5095 }
+        { "part": 1, "label": "Part 1 (0:00-8:50)", "startSec": 0, "endSec": 530 },
+        { "part": 2, "label": "Part 2 (8:50-17:40)", "startSec": 530, "endSec": 1060 },
+        { "part": 3, "label": "Part 3 (17:40-End)", "startSec": 1060, "endSec": 1589 }
       ]
     },
     {
       "id": "pressures-and-burdens",
       "title": "Pressures and Burdens",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13057)",
+      "source": "@Nrccmessages (#13057, 24m preview)",
       "dates": "2027-01-23 to 2027-01-25",
-      "durationSec": 5260,
-      "audioUrl": "",
+      "startDate": "2027-01-23",
+      "endDate": "2027-01-25",
+      "durationSec": 1436,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/pressures-and-burdens.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-29:00)", "startSec": 0, "endSec": 1740 },
-        { "part": 2, "label": "Part 2 (29:00-58:00)", "startSec": 1740, "endSec": 3480 },
-        { "part": 3, "label": "Part 3 (58:00-End)", "startSec": 3480, "endSec": 5260 }
+        { "part": 1, "label": "Part 1 (0:00-8:00)", "startSec": 0, "endSec": 479 },
+        { "part": 2, "label": "Part 2 (8:00-16:00)", "startSec": 479, "endSec": 958 },
+        { "part": 3, "label": "Part 3 (16:00-End)", "startSec": 958, "endSec": 1436 }
       ]
     },
     {
       "id": "higher-knowledge-2",
       "title": "The Higher Knowledge 2",
       "speaker": "Apostle Jide Ojo",
-      "source": "@Nrccmessages (#13048)",
+      "source": "@Nrccmessages (#13048, 17m preview)",
       "dates": "2027-01-26",
-      "durationSec": 4992,
-      "audioUrl": "",
+      "startDate": "2027-01-26",
+      "endDate": "2027-01-26",
+      "durationSec": 1028,
+      "audioUrl": "https://github.com/Loreinspired/joshua-1-8-app/releases/download/audio-jan2027/higher-knowledge-2.mp3",
       "segments": [
-        { "part": 1, "label": "Part 1 (0:00-27:30)", "startSec": 0, "endSec": 1650 },
-        { "part": 2, "label": "Part 2 (27:30-55:00)", "startSec": 1650, "endSec": 3300 },
-        { "part": 3, "label": "Part 3 (55:00-End)", "startSec": 3300, "endSec": 4992 }
+        { "part": 1, "label": "Part 1 (0:00-5:45)", "startSec": 0, "endSec": 343 },
+        { "part": 2, "label": "Part 2 (5:45-11:25)", "startSec": 343, "endSec": 686 },
+        { "part": 3, "label": "Part 3 (11:25-End)", "startSec": 686, "endSec": 1028 }
       ]
     },
     {
@@ -176,6 +202,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "@Nrccmessages (#13050)",
       "dates": "2027-01-27",
+      "startDate": "2027-01-27",
+      "endDate": "2027-01-27",
       "durationSec": 4334,
       "audioUrl": "",
       "segments": [
@@ -190,6 +218,8 @@
       "speaker": "Apostle Jide Ojo",
       "source": "@Nrccmessages (#13053)",
       "dates": "2027-01-28",
+      "startDate": "2027-01-28",
+      "endDate": "2027-01-28",
       "durationSec": 4769,
       "audioUrl": "",
       "segments": [
@@ -202,8 +232,10 @@
       "id": "confession-of-faith-1-3",
       "title": "Confession of Faith (Series 1 to 3)",
       "speaker": "Pastor Ibitayo Oso",
-      "source": "NRCC Ado Circuit Archive",
+      "source": "@Nrccmessages (#12357)",
       "dates": "2027-01-29 to 2027-01-31",
+      "startDate": "2027-01-29",
+      "endDate": "2027-01-31",
       "durationSec": 4948,
       "audioUrl": "",
       "segments": [

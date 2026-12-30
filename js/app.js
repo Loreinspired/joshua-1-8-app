@@ -145,6 +145,12 @@ const AppUI = (() => {
     return false;
   };
 
+  window.openRealityReview = () => {
+    if (window.TrackerUI && TrackerUI.openRealityReview) {
+      TrackerUI.openRealityReview();
+    }
+  };
+
   async function init() {
     document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     el('btnOpenTodayConf').addEventListener('click', () => BibleUI.openTodayConfModal());

@@ -12,6 +12,16 @@ import androidx.core.app.NotificationCompat
 class ScheduleAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra("id", 0)
+
+        // Silent background sermon sync (3:30 AM WAT)
+        if (id in 901..907) {
+            SermonSyncManager.triggerSyncService(context, force = false)
+            AlarmScheduler.ALL_ALARMS.find { it.id == id }?.let {
+                AlarmScheduler.scheduleOne(context, it)
+            }
+            return
+        }
+
         val title = intent.getStringExtra("title") ?: "Joshua 1:8 Reminder"
         val body = intent.getStringExtra("body") ?: "Open Joshua 1:8 Command to begin."
 
@@ -29,12 +39,16 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
             nm.createNotificationChannel(ch)
         }
 
+        val openActivityIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (id in 801..807) {
+                putExtra("openView", "reality")
+            }
+        }
         val openIntent = PendingIntent.getActivity(
             context,
             id,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
+            openActivityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

@@ -113,11 +113,24 @@ class SermonAudioService : Service() {
                 handlePlayOrResume(id, title, url, seekSec, speed)
             }
             ACTION_BT_RESUME -> {
-                val id = prefs.getString("last_sermon_id", DEFAULT_SERMON_ID) ?: DEFAULT_SERMON_ID
-                val title = prefs.getString("last_sermon_title", DEFAULT_SERMON_TITLE) ?: DEFAULT_SERMON_TITLE
-                val url = prefs.getString("last_sermon_url", DEFAULT_SERMON_URL) ?: DEFAULT_SERMON_URL
-                val speed = prefs.getFloat("last_sermon_speed", 1.0f)
-                handlePlayOrResume(id, title, url, -1, speed)
+                val savedId = prefs.getString("last_sermon_id", "") ?: ""
+                val savedPos = if (savedId.isNotBlank()) prefs.getInt("pos_${safeId(savedId)}", 0) else 0
+                if (savedId.isNotBlank() && savedPos > 3000) {
+                    val title = prefs.getString("last_sermon_title", DEFAULT_SERMON_TITLE) ?: DEFAULT_SERMON_TITLE
+                    val url = prefs.getString("last_sermon_url", DEFAULT_SERMON_URL) ?: DEFAULT_SERMON_URL
+                    val speed = prefs.getFloat("last_sermon_speed", 1.0f)
+                    handlePlayOrResume(savedId, title, url, -1, speed)
+                } else {
+                    val scheduled = SermonSyncManager.findScheduledSermonForDate(
+                        SermonSyncManager.getCachedCatalogJson(this),
+                        SermonSyncManager.watDateString(0)
+                    )
+                    val id = scheduled?.optString("id", DEFAULT_SERMON_ID)?.ifBlank { DEFAULT_SERMON_ID } ?: DEFAULT_SERMON_ID
+                    val title = scheduled?.optString("title", DEFAULT_SERMON_TITLE)?.ifBlank { DEFAULT_SERMON_TITLE } ?: DEFAULT_SERMON_TITLE
+                    val url = scheduled?.optString("audioUrl", DEFAULT_SERMON_URL)?.ifBlank { DEFAULT_SERMON_URL } ?: DEFAULT_SERMON_URL
+                    val speed = prefs.getFloat("last_sermon_speed", 1.0f)
+                    handlePlayOrResume(id, title, url, -1, speed)
+                }
             }
             ACTION_PAUSE -> handlePause()
             ACTION_TOGGLE -> {
