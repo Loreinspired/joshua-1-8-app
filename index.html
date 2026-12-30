@@ -163,6 +163,25 @@
             <button class="btn btn-sm" id="btnNextChap">Next</button>
           </div>
           <div class="pill-row mt-1" id="bibleSpeedPills" aria-label="Read aloud speed"></div>
+          <div class="select-row mt-2">
+            <select id="yvVersion" aria-label="YouVersion translation">
+              <option value="116">YouVersion: NLT</option>
+              <option value="1">YouVersion: KJV</option>
+              <option value="114">YouVersion: NKJV</option>
+              <option value="1588">YouVersion: AMP</option>
+              <option value="8">YouVersion: AMPC</option>
+              <option value="111">YouVersion: NIV</option>
+              <option value="59">YouVersion: ESV</option>
+            </select>
+            <button class="btn btn-sm btn-emerald" id="btnOpenYouVersion">Open in YouVersion</button>
+          </div>
+          <label class="check-item mt-1" style="margin-bottom:0;">
+            <input type="checkbox" id="chkPreferYouVersion">
+            <span>Open confession scriptures directly in YouVersion</span>
+          </label>
+          <div class="btn-row mt-1">
+            <button class="btn btn-sm" id="btnOpenVoicePickerBible">Voice &amp; Pitch</button>
+          </div>
           <div class="field mt-2" style="margin-bottom:0;">
             <input type="search" id="bibleSearch" class="input" placeholder="Search KJV Bible (e.g. meditate day and night)...">
           </div>
@@ -185,6 +204,7 @@
           <div class="btn-row mt-2">
             <button class="btn btn-sm btn-primary" id="btnStartConfCoach">Call &amp; Response Coach</button>
             <button class="btn btn-sm" id="btnListenConfModule">Listen Continuous</button>
+            <button class="btn btn-sm" id="btnOpenVoicePickerConf">Voice</button>
           </div>
           <div class="pill-row mt-1" id="confSpeedPills" aria-label="Confession speed"></div>
           <div class="pill-row" id="confModulePills"></div>
@@ -200,6 +220,14 @@
         <h3 id="msgActiveTitle">Prayer Catalyst</h3>
         <p class="muted mt-1" id="msgActiveMeta">Apostle Jide Ojo</p>
         <div class="audio-controls mt-2">
+          <div id="nativePlayerBox" class="hidden" style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:12px;padding:12px;">
+            <div class="card-header" style="margin-bottom:4px;">
+              <span class="eyebrow" style="font-size:10px;" id="msgPlayerStateLabel">READY TO PLAY</span>
+              <span class="dim" id="msgTimeLabel">00:00 / 00:00</span>
+            </div>
+            <input type="range" id="msgScrubber" min="0" max="100" value="0" style="width:100%;accent-color:var(--gold);margin:6px 0;">
+            <button class="btn btn-primary btn-block" id="btnMsgPlayPause">Play / Resume</button>
+          </div>
           <audio id="nrccAudio" controls preload="metadata"></audio>
           <div class="seg-cards" id="msgSegments"></div>
           <div class="btn-row">
@@ -419,6 +447,7 @@
       <div class="card" style="background:var(--bg-elevated);">
         <div class="eyebrow mb-2">NOTIFICATIONS &amp; BACKUP</div>
         <button class="btn btn-sm btn-block mb-2" id="btnEnableNotif">Enable Block Notifications</button>
+        <button class="btn btn-sm btn-block mb-2" id="btnOpenVoicePickerSet">Voice &amp; Reading Tone (HD Voices)</button>
         <button class="btn btn-sm btn-block mb-2 hidden" id="btnAndroidBattery">Redmi A3 Battery Settings (Keep 4 AM Alarms Active)</button>
         <button class="btn btn-sm btn-block mb-2 hidden" id="btnAndroidAlarms">Allow Exact Alarms</button>
         <div class="btn-row">
@@ -429,6 +458,35 @@
           </label>
         </div>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Voice & Pitch Picker Modal -->
+  <dialog id="voiceDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">BETTER NATURAL READING VOICES</div>
+        <h3 style="font-size:15px;">Voice &amp; Pitch Settings</h3>
+      </div>
+      <button class="icon-btn" id="btnCloseVoice" aria-label="Close voice settings">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label for="voiceSelect">Installed English Voices</label>
+        <select id="voiceSelect"></select>
+      </div>
+      <div class="eyebrow mb-2">TONE / PITCH</div>
+      <div class="pill-row" id="pitchPills">
+        <button class="pill" data-pitch="0.90">Warm Deep</button>
+        <button class="pill active" data-pitch="0.95">Natural</button>
+        <button class="pill" data-pitch="1.06">Bright</button>
+      </div>
+      <div class="btn-row mt-2">
+        <button class="btn btn-sm btn-primary" id="btnPreviewVoice">Preview Voice</button>
+        <button class="btn btn-sm btn-emerald" id="btnSaveVoice">Save Voice</button>
+      </div>
+      <button class="btn btn-sm btn-block mt-2" id="btnInstallHdVoices">Install Free HD Google Voices (Android TTS)</button>
+      <p class="dim mt-1">Tip: In Android TTS Settings, tap the gear icon next to Speech Recognition &amp; Synthesis, choose Install voice data, then pick English (Nigeria) or English (United Kingdom) HD voices.</p>
     </div>
   </dialog>
 

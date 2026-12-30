@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -16,6 +17,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -41,6 +43,7 @@ import java.util.Locale
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var webView: WebView
+    private lateinit var prefs: SharedPreferences
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -60,7 +63,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { /* handled gracefully when services start */ }
 
-    private val stateReceiver = object : BroadcastReceiver() {
+    private val prayerStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val json = intent?.getStringExtra(PrayerGuardService.EXTRA_JSON) ?: return
             runOnUiThread {
@@ -72,10 +75,23 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private val sermonStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val json = intent?.getStringExtra(SermonAudioService.EXTRA_JSON) ?: return
+            runOnUiThread {
+                webView.evaluateJavascript(
+                    "if (window.onNativeSermonState) window.onNativeSermonState($json);",
+                    null
+                )
+            }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        prefs = getSharedPreferences("joshua18_tts_prefs", Context.MODE_PRIVATE)
         sermonsDir = File(filesDir, "sermons").apply { mkdirs() }
         tts = TextToSpeech(this, this)
         requestRuntimePermissions()
@@ -171,8 +187,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         ContextCompat.registerReceiver(
             this,
-            stateReceiver,
+            prayerStateReceiver,
             IntentFilter(PrayerGuardService.ACTION_STATE),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        ContextCompat.registerReceiver(
+            this,
+            sermonStateReceiver,
+            IntentFilter(SermonAudioService.ACTION_STATE),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
@@ -197,16 +219,91 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun selectBestVoice() {
+        val engine = tts ?: return
+        val savedName = prefs.getString("tts_voice", "") ?: ""
+        val savedPitch = prefs.getFloat("tts_pitch", 0.95f)
+        engine.setPitch(savedPitch.coerceIn(0.7f, 1.3f))
+
+        val voices = try { engine.voices } catch (_: Exception) { null }
+        if (voices != null && voices.isNotEmpty()) {
+            if (savedName.isNotEmpty()) {
+                val match = voices.find { it.name == savedName }
+                if (match != null) {
+                    engine.voice = match
+                    return
+                }
+            }
+            val best = voices
+                .filter { it.locale.language.equals("en", ignoreCase = true) }
+                .sortedWith(
+                    compareByDescending<Voice> { it.quality }
+                        .thenBy { if (it.isNetworkConnectionRequired) 1 else 0 }
+                        .thenBy {
+                            when (it.locale.country.uppercase(Locale.US)) {
+                                "NG" -> 0
+                                "GB" -> 1
+                                "US" -> 2
+                                else -> 3
+                            }
+                        }
+                )
+                .firstOrNull()
+            if (best != null) {
+                engine.voice = best
+                return
+            }
+        }
+        engine.language = Locale.UK
+    }
+
+    private fun buildVoicesJson(): String {
+        val engine = tts ?: return "[]"
+        val activeName = try { engine.voice?.name ?: "" } catch (_: Exception) { "" }
+        val voices = try { engine.voices } catch (_: Exception) { null } ?: return "[]"
+        val arr = JSONArray()
+        voices
+            .filter { it.locale.language.equals("en", ignoreCase = true) }
+            .sortedWith(
+                compareByDescending<Voice> { it.quality }
+                    .thenBy {
+                        when (it.locale.country.uppercase(Locale.US)) {
+                            "NG" -> 0
+                            "GB" -> 1
+                            "US" -> 2
+                            else -> 3
+                        }
+                    }
+            )
+            .take(25)
+            .forEach { v ->
+                val qLabel = when {
+                    v.quality >= Voice.QUALITY_VERY_HIGH -> "HD Neural"
+                    v.quality >= Voice.QUALITY_HIGH -> "High Quality"
+                    v.quality >= Voice.QUALITY_NORMAL -> "Normal"
+                    else -> "Basic"
+                }
+                val locLabel = v.locale.displayCountry.ifBlank { v.locale.toLanguageTag() }
+                val netTag = if (v.isNetworkConnectionRequired) " (Online)" else ""
+                val obj = JSONObject().apply {
+                    put("name", v.name)
+                    put("label", "$locLabel - $qLabel$netTag")
+                    put("locale", v.locale.toLanguageTag())
+                    put("quality", v.quality)
+                    put("network", v.isNetworkConnectionRequired)
+                    put("active", v.name == activeName)
+                }
+                arr.put(obj)
+            }
+        return arr.toString()
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("en", "NG")
-            if (tts?.isLanguageAvailable(Locale("en", "NG")) == TextToSpeech.LANG_MISSING_DATA ||
-                tts?.isLanguageAvailable(Locale("en", "NG")) == TextToSpeech.LANG_NOT_SUPPORTED
-            ) {
-                tts?.language = Locale.UK
-            }
+            selectBestVoice()
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
+                @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
                     if (utteranceId != null && utteranceId.startsWith("coach_")) {
                         val safeId = JSONObject.quote(utteranceId)
@@ -239,6 +336,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (!ttsReady) return
         tts?.stop()
         tts?.setSpeechRate(rate.coerceIn(0.6f, 2.0f))
+        tts?.setPitch(prefs.getFloat("tts_pitch", 0.95f))
         val clean = rawText.replace(Regex("\\s+"), " ").trim()
         val maxLen = 3500
         var start = 0
@@ -353,7 +451,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         instanceFollowRedirects = false
                         connectTimeout = 20000
                         readTimeout = 30000
-                        setRequestProperty("User-Agent", "Joshua18Command/1.1")
+                        setRequestProperty("User-Agent", "Joshua18Command/1.2")
                     }
                     val code = conn.responseCode
                     if (code in 301..308 && redirects < 6) {
@@ -407,7 +505,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
-        try { unregisterReceiver(stateReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(prayerStateReceiver) } catch (_: Exception) {}
+        try { unregisterReceiver(sermonStateReceiver) } catch (_: Exception) {}
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         tts?.stop()
         tts?.shutdown()
@@ -418,15 +517,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun isNative(): Boolean = true
 
+        // Prayer Guard
         @JavascriptInterface
-        fun startPrayerGuard(
-            mode: String,
-            sensitivity: Int,
-            nudgeSec: Int,
-            resetSec: Int,
-            voicePrompt: Boolean,
-            useMic: Boolean
-        ) {
+        fun startPrayerGuard(mode: String, sensitivity: Int, nudgeSec: Int, resetSec: Int, voicePrompt: Boolean, useMic: Boolean) {
             val intent = Intent(this@MainActivity, PrayerGuardService::class.java).apply {
                 action = PrayerGuardService.ACTION_START
                 putExtra("mode", mode)
@@ -440,14 +533,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
-        fun updatePrayerConfig(
-            mode: String,
-            sensitivity: Int,
-            nudgeSec: Int,
-            resetSec: Int,
-            voicePrompt: Boolean,
-            useMic: Boolean
-        ) {
+        fun updatePrayerConfig(mode: String, sensitivity: Int, nudgeSec: Int, resetSec: Int, voicePrompt: Boolean, useMic: Boolean) {
             val intent = Intent(this@MainActivity, PrayerGuardService::class.java).apply {
                 action = PrayerGuardService.ACTION_UPDATE_CFG
                 putExtra("mode", mode)
@@ -462,21 +548,72 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun pausePrayerGuard(seconds: Int) {
-            val intent = Intent(this@MainActivity, PrayerGuardService::class.java).apply {
+            startService(Intent(this@MainActivity, PrayerGuardService::class.java).apply {
                 action = PrayerGuardService.ACTION_PAUSE
                 putExtra("seconds", seconds)
-            }
-            startService(intent)
+            })
         }
 
         @JavascriptInterface
         fun stopPrayerGuard() {
-            val intent = Intent(this@MainActivity, PrayerGuardService::class.java).apply {
+            startService(Intent(this@MainActivity, PrayerGuardService::class.java).apply {
                 action = PrayerGuardService.ACTION_STOP
-            }
-            startService(intent)
+            })
         }
 
+        // Native Sermon Player (exact pause/resume)
+        @JavascriptInterface
+        fun sermonPlayOrResume(id: String, title: String, url: String, seekSec: Int, speed: Float) {
+            val intent = Intent(this@MainActivity, SermonAudioService::class.java).apply {
+                action = SermonAudioService.ACTION_PLAY
+                putExtra("id", id)
+                putExtra("title", title)
+                putExtra("url", url)
+                putExtra("seekSec", seekSec)
+                putExtra("speed", speed)
+            }
+            ContextCompat.startForegroundService(this@MainActivity, intent)
+        }
+
+        @JavascriptInterface
+        fun sermonPause() {
+            startService(Intent(this@MainActivity, SermonAudioService::class.java).apply {
+                action = SermonAudioService.ACTION_PAUSE
+            })
+        }
+
+        @JavascriptInterface
+        fun sermonSeek(sec: Int) {
+            startService(Intent(this@MainActivity, SermonAudioService::class.java).apply {
+                action = SermonAudioService.ACTION_SEEK
+                putExtra("sec", sec)
+            })
+        }
+
+        @JavascriptInterface
+        fun sermonSeekBy(deltaSec: Int) {
+            startService(Intent(this@MainActivity, SermonAudioService::class.java).apply {
+                action = SermonAudioService.ACTION_SEEK_BY
+                putExtra("deltaSec", deltaSec)
+            })
+        }
+
+        @JavascriptInterface
+        fun sermonSetSpeed(speed: Float) {
+            startService(Intent(this@MainActivity, SermonAudioService::class.java).apply {
+                action = SermonAudioService.ACTION_SPEED
+                putExtra("speed", speed)
+            })
+        }
+
+        @JavascriptInterface
+        fun sermonGetSavedPos(id: String): Int {
+            val safe = id.replace(Regex("[^a-zA-Z0-9_-]"), "")
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            return sp.getInt("pos_$safe", 0) / 1000
+        }
+
+        // TTS & HD Voice Picker
         @JavascriptInterface
         fun speakText(text: String, rate: Float) {
             runOnUiThread { speakChunked(text, rate) }
@@ -488,6 +625,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (!ttsReady) return@runOnUiThread
                 tts?.stop()
                 tts?.setSpeechRate(rate.coerceIn(0.6f, 2.0f))
+                tts?.setPitch(prefs.getFloat("tts_pitch", 0.95f))
                 tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, uttId)
             }
         }
@@ -498,6 +636,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun listEnglishVoices(): String = buildVoicesJson()
+
+        @JavascriptInterface
+        fun setVoice(voiceName: String, pitch: Float) {
+            val p = pitch.coerceIn(0.7f, 1.3f)
+            prefs.edit().putString("tts_voice", voiceName).putFloat("tts_pitch", p).apply()
+            runOnUiThread {
+                val engine = tts ?: return@runOnUiThread
+                engine.setPitch(p)
+                if (voiceName.isNotEmpty()) {
+                    val v = try { engine.voices?.find { it.name == voiceName } } catch (_: Exception) { null }
+                    if (v != null) engine.voice = v
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun getSavedPitch(): Float = prefs.getFloat("tts_pitch", 0.95f)
+
+        @JavascriptInterface
+        fun openTtsSettings() {
+            try {
+                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            } catch (_: Exception) {
+                openAppSettings()
+            }
+        }
+
+        // Speech Confirmation
+        @JavascriptInterface
         fun startSpeechConfirm() {
             runOnUiThread { startSpeechConfirmInternal() }
         }
@@ -507,6 +675,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             runOnUiThread { stopSpeechConfirmInternal() }
         }
 
+        // Offline Sermon Files
         @JavascriptInterface
         fun hasOfflineSermon(sermonId: String): Boolean {
             val safeId = sermonId.replace(Regex("[^a-zA-Z0-9_-]"), "")
@@ -519,6 +688,33 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             downloadSermonInternal(sermonId, urlStr)
         }
 
+        // YouVersion Integration
+        @JavascriptInterface
+        fun hasYouVersion(): Boolean {
+            return try {
+                packageManager.getPackageInfo("com.sirma.mobile.bible.android", 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun openYouVersion(url: String) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                    setPackage("com.sirma.mobile.bible.android")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {}
+            }
+        }
+
+        // Alarms & Settings
         @JavascriptInterface
         fun scheduleAlarms() {
             AlarmScheduler.scheduleAll(this@MainActivity)
@@ -526,10 +722,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         @JavascriptInterface
         fun openAppSettings() {
-            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.fromParts("package", packageName, null)
-            }
-            startActivity(intent)
+            })
         }
 
         @JavascriptInterface

@@ -1,15 +1,28 @@
-/* NRCC Sermon Player with Direct Streaming, Native Offline Download, 3-Part Segments & Observe-to-Do Journal */
+/* NRCC Sermon Player: Native MediaPlayer Service (exact pause/resume), HTML5 fallback & Observe-to-Do Journal */
 const MessagesUI = (() => {
   let msgData = null;
   let activeId = 'prayer-catalyst';
   let activePart = 1;
-  let speeds = [1.0, 1.25, 1.5, 1.75, 0.75];
+  let speeds = [1.0, 1.25, 1.5, 1.75, 2.0, 0.75];
   let speedIdx = 0;
   let currentBlobUrl = null;
+  let loadedHtmlId = '';
   let positions = {};
+  let useNativePlayer = false;
+  let nativePlaying = false;
+  let nativeDurSec = 0;
+  let nativeCurSec = 0;
+  let scrubbing = false;
 
-  const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative());
+  const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative() && window.AndroidBridge.sermonPlayOrResume);
   function el(id) { return document.getElementById(id); }
+
+  function fmt(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
 
   function pickDefaultSermon() {
     if (!msgData) return;
@@ -26,48 +39,112 @@ const MessagesUI = (() => {
     else activeId = 'prayer-catalyst';
   }
 
+  function savePosLocal(id, sec) {
+    positions[id] = Math.floor(sec || 0);
+    try { localStorage.setItem('j18_pos_' + id, String(positions[id])); } catch (_) {}
+    AppDB.setKV('msgPositions', positions);
+  }
+
+  function getSavedPos(id) {
+    if (hasNative()) {
+      try {
+        const nativeSec = window.AndroidBridge.sermonGetSavedPos(id);
+        if (nativeSec > 0) return nativeSec;
+      } catch (_) {}
+    }
+    const ls = parseInt(localStorage.getItem('j18_pos_' + id) || '0', 10);
+    return Math.max(positions[id] || 0, isNaN(ls) ? 0 : ls);
+  }
+
+  function updateSegmentHighlights() {
+    const sermon = msgData.sermons.find((s) => s.id === activeId) || msgData.sermons[0];
+    document.querySelectorAll('#msgSegments .seg-card').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx + 1 === activePart);
+    });
+    if (sermon) {
+      el('msgActiveTitle').textContent = sermon.title;
+      el('msgActiveMeta').textContent = `${sermon.speaker} | ${sermon.source} | ${sermon.dates}`;
+    }
+  }
+
   async function loadAudioFor(sermon) {
     const audio = el('nrccAudio');
+    const nativeBox = el('nativePlayerBox');
     const saveBtn = el('btnMsgSaveOffline');
     if (currentBlobUrl) {
       URL.revokeObjectURL(currentBlobUrl);
       currentBlobUrl = null;
     }
 
-    if (hasNative() && window.AndroidBridge.hasOfflineSermon(sermon.id)) {
-      audio.src = `https://appassets.androidplatform.net/sermons/${sermon.id}.mp3`;
-      el('msgImportStatus').textContent = 'Saved offline on your Redmi A3 (zero data).';
-      saveBtn.textContent = 'Saved Offline';
-      saveBtn.disabled = true;
-    } else {
-      const stored = await AppDB.getMedia(`sermon:${sermon.id}`);
-      if (stored && stored.blob) {
-        currentBlobUrl = URL.createObjectURL(stored.blob);
-        audio.src = currentBlobUrl;
-        el('msgImportStatus').textContent = `Loaded offline from phone: ${stored.name}`;
+    const isOfflineNative = hasNative() && window.AndroidBridge.hasOfflineSermon(sermon.id);
+    const stored = await AppDB.getMedia(`sermon:${sermon.id}`);
+
+    // Use native MediaPlayer foreground service for cloud or offline-downloaded sermons (exact pause/resume!)
+    if (hasNative() && (isOfflineNative || sermon.audioUrl)) {
+      useNativePlayer = true;
+      audio.classList.add('hidden');
+      nativeBox.classList.remove('hidden');
+      const saved = getSavedPos(sermon.id);
+      nativeCurSec = saved;
+      nativeDurSec = sermon.durationSec || 0;
+      nativePlaying = false;
+      el('btnMsgPlayPause').textContent = saved > 3 ? `Resume (${fmt(saved)})` : 'Play Sermon';
+      el('msgPlayerStateLabel').textContent = isOfflineNative ? 'OFFLINE READY (ZERO DATA)' : 'READY TO STREAM';
+      el('msgTimeLabel').textContent = `${fmt(saved)} / ${fmt(nativeDurSec)}`;
+      el('msgScrubber').max = String(nativeDurSec || 100);
+      el('msgScrubber').value = String(saved);
+
+      if (isOfflineNative) {
+        el('msgImportStatus').textContent = 'Saved offline on your Redmi A3 (zero data).';
         saveBtn.textContent = 'Saved Offline';
         saveBtn.disabled = true;
-      } else if (sermon.audioUrl) {
-        audio.src = sermon.audioUrl;
-        el('msgImportStatus').textContent = 'Ready to stream. Tap Save Offline to keep on phone.';
+      } else {
+        el('msgImportStatus').textContent = 'Ready to stream with exact pause & resume. Tap Save Offline to keep on phone.';
         saveBtn.textContent = 'Save Offline';
         saveBtn.disabled = false;
-      } else {
-        audio.removeAttribute('src');
-        audio.load();
-        el('msgImportStatus').textContent = msgData.savedHint;
-        saveBtn.textContent = 'No Cloud Audio';
-        saveBtn.disabled = true;
       }
+      return;
     }
 
-    const savedTime = positions[sermon.id] || 0;
-    audio.addEventListener('loadedmetadata', function restore() {
-      if (savedTime > 5 && savedTime < audio.duration - 10) {
-        audio.currentTime = savedTime;
+    // Fallback HTML5 player for browser or local IndexedDB-imported blobs
+    useNativePlayer = false;
+    nativeBox.classList.add('hidden');
+    audio.classList.remove('hidden');
+
+    if (stored && stored.blob) {
+      currentBlobUrl = URL.createObjectURL(stored.blob);
+      audio.src = currentBlobUrl;
+      loadedHtmlId = sermon.id;
+      el('msgImportStatus').textContent = `Loaded offline from phone: ${stored.name}`;
+      saveBtn.textContent = 'Saved Offline';
+      saveBtn.disabled = true;
+    } else if (sermon.audioUrl) {
+      if (loadedHtmlId !== sermon.id || !audio.getAttribute('src')) {
+        audio.src = sermon.audioUrl;
+        loadedHtmlId = sermon.id;
       }
-      audio.removeEventListener('loadedmetadata', restore);
-    });
+      el('msgImportStatus').textContent = 'Ready to stream.';
+      saveBtn.textContent = 'Save Offline';
+      saveBtn.disabled = false;
+    } else {
+      audio.removeAttribute('src');
+      audio.load();
+      loadedHtmlId = '';
+      el('msgImportStatus').textContent = msgData.savedHint;
+      saveBtn.textContent = 'No Cloud Audio';
+      saveBtn.disabled = true;
+    }
+
+    const savedTime = getSavedPos(sermon.id);
+    if (savedTime > 3) {
+      const applySeek = () => {
+        if (audio.duration && savedTime < audio.duration - 5) {
+          audio.currentTime = savedTime;
+        }
+      };
+      if (audio.readyState >= 1) applySeek();
+      else audio.addEventListener('loadedmetadata', applySeek, { once: true });
+    }
   }
 
   function renderActive() {
@@ -83,12 +160,18 @@ const MessagesUI = (() => {
       btn.innerHTML = `<strong>Part ${seg.part}</strong><br><span class="dim">${seg.label.replace(/^Part \d+\s*/, '')}</span>`;
       btn.addEventListener('click', () => {
         activePart = seg.part;
-        const audio = el('nrccAudio');
-        if (audio.src) {
-          audio.currentTime = seg.startSec;
-          audio.play().catch(() => {});
+        updateSegmentHighlights();
+        // NEVER call loadAudioFor here: seek cleanly without restarting!
+        if (useNativePlayer) {
+          window.AndroidBridge.sermonPlayOrResume(sermon.id, sermon.title, sermon.audioUrl || '', seg.startSec, speeds[speedIdx]);
+        } else {
+          const audio = el('nrccAudio');
+          if (audio.src) {
+            audio.currentTime = seg.startSec;
+            savePosLocal(sermon.id, seg.startSec);
+            audio.play().catch(() => {});
+          }
         }
-        renderActive();
       });
       segBox.appendChild(btn);
     });
@@ -105,14 +188,46 @@ const MessagesUI = (() => {
       const badge = s.audioUrl ? 'Stream' : 'Import';
       div.innerHTML = `<div class="timeline-info"><div class="timeline-title">${s.title}</div><div class="timeline-sub">${s.speaker} | ${s.dates}</div></div><span class="pill ${s.audioUrl ? 'pill-emerald' : ''}">${badge}</span>`;
       div.addEventListener('click', () => {
-        activeId = s.id;
-        activePart = 1;
-        renderActive();
+        if (activeId !== s.id) {
+          activeId = s.id;
+          activePart = 1;
+          renderActive();
+        }
         el('msgActiveTitle').scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
       box.appendChild(div);
     });
   }
+
+  // Live state from SermonAudioService.kt
+  window.onNativeSermonState = (st) => {
+    if (!st || !useNativePlayer) return;
+    if (st.sermonId && st.sermonId !== activeId) return;
+    nativePlaying = !!st.playing;
+    if (st.durationSec > 0) nativeDurSec = st.durationSec;
+    if (!scrubbing) nativeCurSec = st.currentSec || 0;
+
+    el('msgTimeLabel').textContent = `${fmt(nativeCurSec)} / ${fmt(nativeDurSec)}`;
+    if (!scrubbing) {
+      el('msgScrubber').max = String(nativeDurSec || 100);
+      el('msgScrubber').value = String(nativeCurSec);
+    }
+
+    if (st.error) {
+      el('msgPlayerStateLabel').textContent = 'PLAYBACK ERROR';
+      el('msgImportStatus').textContent = st.error;
+      el('btnMsgPlayPause').textContent = `Retry (${fmt(nativeCurSec)})`;
+    } else if (st.buffering) {
+      el('msgPlayerStateLabel').textContent = 'BUFFERING...';
+      el('btnMsgPlayPause').textContent = 'Loading...';
+    } else if (nativePlaying) {
+      el('msgPlayerStateLabel').textContent = 'PLAYING (BACKGROUND READY)';
+      el('btnMsgPlayPause').textContent = 'Pause';
+    } else {
+      el('msgPlayerStateLabel').textContent = 'PAUSED (POSITION SAVED)';
+      el('btnMsgPlayPause').textContent = nativeCurSec > 3 ? `Resume (${fmt(nativeCurSec)})` : 'Play Sermon';
+    }
+  };
 
   window.onSermonDownloadProgress = (sermonId, pct, done, errorMsg) => {
     if (sermonId !== activeId) return;
@@ -127,7 +242,7 @@ const MessagesUI = (() => {
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saved Offline';
       el('msgImportStatus').textContent = 'Saved offline on your Redmi A3 (zero data).';
-      el('nrccAudio').src = `https://appassets.androidplatform.net/sermons/${sermonId}.mp3`;
+      el('msgPlayerStateLabel').textContent = 'OFFLINE READY (ZERO DATA)';
       AppUI.toast('Sermon saved offline!');
       return;
     }
@@ -178,27 +293,55 @@ const MessagesUI = (() => {
 
     const audio = el('nrccAudio');
     audio.addEventListener('timeupdate', () => {
-      positions[activeId] = Math.floor(audio.currentTime);
-      if (positions[activeId] % 5 === 0) AppDB.setKV('msgPositions', positions);
+      if (!useNativePlayer && audio.currentTime > 0 && Math.floor(audio.currentTime) % 2 === 0) {
+        savePosLocal(activeId, audio.currentTime);
+      }
     });
-    audio.addEventListener('waiting', () => { el('msgImportStatus').textContent = 'Buffering sermon...'; });
-    audio.addEventListener('playing', () => {
-      el('msgImportStatus').textContent = hasNative() && window.AndroidBridge.hasOfflineSermon(activeId)
-        ? 'Playing offline (zero data).'
-        : 'Playing sermon.';
-    });
-    audio.addEventListener('error', () => {
-      if (audio.getAttribute('src')) {
-        el('msgImportStatus').textContent = 'Could not load audio. Check internet, tap Save Offline, or Import MP3.';
+    audio.addEventListener('pause', () => { if (!useNativePlayer && audio.currentTime > 0) savePosLocal(activeId, audio.currentTime); });
+    audio.addEventListener('seeked', () => { if (!useNativePlayer) savePosLocal(activeId, audio.currentTime); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && !useNativePlayer && audio.currentTime > 0) {
+        savePosLocal(activeId, audio.currentTime);
       }
     });
 
-    el('btnMsgBack').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
-    el('btnMsgFwd').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
+    el('btnMsgPlayPause').addEventListener('click', () => {
+      if (!useNativePlayer) return;
+      const sermon = msgData.sermons.find((s) => s.id === activeId);
+      if (!sermon) return;
+      if (nativePlaying) {
+        window.AndroidBridge.sermonPause();
+      } else {
+        window.AndroidBridge.sermonPlayOrResume(sermon.id, sermon.title, sermon.audioUrl || '', -1, speeds[speedIdx]);
+      }
+    });
+
+    const scrubber = el('msgScrubber');
+    scrubber.addEventListener('input', () => {
+      scrubbing = true;
+      el('msgTimeLabel').textContent = `${fmt(Number(scrubber.value))} / ${fmt(nativeDurSec)}`;
+    });
+    scrubber.addEventListener('change', () => {
+      const target = Math.floor(Number(scrubber.value) || 0);
+      nativeCurSec = target;
+      scrubbing = false;
+      if (useNativePlayer) window.AndroidBridge.sermonSeek(target);
+    });
+
+    el('btnMsgBack').addEventListener('click', () => {
+      if (useNativePlayer) window.AndroidBridge.sermonSeekBy(-15);
+      else audio.currentTime = Math.max(0, audio.currentTime - 15);
+    });
+    el('btnMsgFwd').addEventListener('click', () => {
+      if (useNativePlayer) window.AndroidBridge.sermonSeekBy(15);
+      else audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15);
+    });
     el('btnMsgSpeed').addEventListener('click', () => {
       speedIdx = (speedIdx + 1) % speeds.length;
-      audio.playbackRate = speeds[speedIdx];
-      el('btnMsgSpeed').textContent = `${speeds[speedIdx]}x`;
+      const sp = speeds[speedIdx];
+      el('btnMsgSpeed').textContent = `${sp}x`;
+      if (useNativePlayer) window.AndroidBridge.sermonSetSpeed(sp);
+      else audio.playbackRate = sp;
     });
 
     el('btnMsgSaveOffline').addEventListener('click', () => {

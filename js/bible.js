@@ -1,4 +1,4 @@
-/* Offline KJV Bible Reader, Search, Read-Aloud TTS, Speed Control & Call-and-Response Confession Coach */
+/* Offline KJV Bible Reader, Search, YouVersion Integration, HD Voice Picker & Call-and-Response Confession Coach */
 const BibleUI = (() => {
   let kjv = null;
   let conf = null;
@@ -9,6 +9,9 @@ const BibleUI = (() => {
   let readingTTS = false;
   let confContinuousTTS = false;
   let ttsRate = 1.0;
+  let ttsPitch = 0.95;
+  let yvVersion = '116'; // NLT default
+  let preferYouVersion = false;
   const SPEEDS = [0.8, 1.0, 1.2, 1.4, 1.6];
 
   // Coach state
@@ -20,28 +23,85 @@ const BibleUI = (() => {
   let coachManualMode = false;
   let coachAdvanceTimer = null;
 
+  // Complete 66-book USFM map for YouVersion deep links
+  const USFM_BY_NAME = {
+    'genesis': 'gen', 'exodus': 'exo', 'leviticus': 'lev', 'numbers': 'num', 'deuteronomy': 'deu',
+    'joshua': 'jos', 'judges': 'jdg', 'ruth': 'rut', '1 samuel': '1sa', '2 samuel': '2sa',
+    '1 kings': '1ki', '2 kings': '2ki', '1 chronicles': '1ch', '2 chronicles': '2ch', 'ezra': 'ezr',
+    'nehemiah': 'neh', 'esther': 'est', 'job': 'job', 'psalms': 'psa', 'psalm': 'psa', 'proverbs': 'pro',
+    'ecclesiastes': 'ecc', 'song of solomon': 'sng', 'isaiah': 'isa', 'jeremiah': 'jer',
+    'lamentations': 'lam', 'ezekiel': 'ezk', 'daniel': 'dan', 'hosea': 'hos', 'joel': 'jol',
+    'amos': 'amo', 'obadiah': 'oba', 'jonah': 'jon', 'micah': 'mic', 'nahum': 'nam',
+    'habakkuk': 'hab', 'zephaniah': 'zep', 'haggai': 'hag', 'zechariah': 'zec', 'malachi': 'mal',
+    'matthew': 'mat', 'mark': 'mrk', 'luke': 'luk', 'john': 'jhn', 'acts': 'act', 'romans': 'rom',
+    '1 corinthians': '1co', '2 corinthians': '2co', 'galatians': 'gal', 'ephesians': 'eph',
+    'philippians': 'php', 'colossians': 'col', '1 thessalonians': '1th', '2 thessalonians': '2th',
+    '1 timothy': '1ti', '2 timothy': '2ti', 'titus': 'tit', 'philemon': 'phm', 'hebrews': 'heb',
+    'james': 'jas', '1 peter': '1pe', '2 peter': '2pe', '1 john': '1jn', '2 john': '2jn',
+    '3 john': '3jn', 'jude': 'jud', 'revelation': 'rev'
+  };
+
   const BOOK_ALIASES = {
-    psalm: 'Psalms',
-    psalms: 'Psalms',
-    gen: 'Genesis',
-    duet: 'Deuteronomy',
-    deut: 'Deuteronomy',
-    proverb: 'Proverbs',
-    '1 corithians': '1 Corinthians',
-    '1corithians': '1 Corinthians',
-    '1 peter': '1 Peter',
-    '2 peter': '2 Peter',
-    '1 john': '1 John',
-    '1 corinthians': '1 Corinthians',
-    '2 corinthians': '2 Corinthians',
-    '1 timothy': '1 Timothy',
-    '2 timothy': '2 Timothy',
-    '2 chronicles': '2 Chronicles',
-    col: 'Colossians'
+    psalm: 'Psalms', psalms: 'Psalms', gen: 'Genesis', duet: 'Deuteronomy', deut: 'Deuteronomy',
+    proverb: 'Proverbs', '1 corithians': '1 Corinthians', '1corithians': '1 Corinthians',
+    '1 peter': '1 Peter', '2 peter': '2 Peter', '1 john': '1 John', '1 corinthians': '1 Corinthians',
+    '2 corinthians': '2 Corinthians', '1 timothy': '1 Timothy', '2 timothy': '2 Timothy',
+    '2 chronicles': '2 Chronicles', col: 'Colossians'
   };
 
   const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative());
   function el(id) { return document.getElementById(id); }
+
+  function buildYouVersionUrl(bookName, chapNum, versePart = '') {
+    const clean = (bookName || 'Joshua').toLowerCase().trim();
+    const mapped = BOOK_ALIASES[clean] ? BOOK_ALIASES[clean].toLowerCase() : clean;
+    const code = USFM_BY_NAME[mapped] || USFM_BY_NAME[Object.keys(USFM_BY_NAME).find((k) => k.startsWith(mapped))] || 'jos';
+    const v = versePart ? `.${versePart.replace(/\s+/g, '')}` : '';
+    return `https://www.bible.com/bible/${yvVersion}/${code}.${chapNum}${v}`;
+  }
+
+  function openInYouVersion(url) {
+    if (hasNative() && window.AndroidBridge.openYouVersion) {
+      window.AndroidBridge.openYouVersion(url);
+    } else {
+      window.open(url, '_blank', 'noopener');
+    }
+  }
+
+  function openVoicePicker() {
+    const dlg = el('voiceDialog');
+    const sel = el('voiceSelect');
+    sel.innerHTML = '';
+    if (hasNative() && window.AndroidBridge.listEnglishVoices) {
+      try {
+        const list = JSON.parse(window.AndroidBridge.listEnglishVoices() || '[]');
+        if (!list.length) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Default Android English Voice';
+          sel.appendChild(opt);
+        } else {
+          list.forEach((v) => {
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            opt.textContent = v.label;
+            if (v.active) opt.selected = true;
+            sel.appendChild(opt);
+          });
+        }
+        ttsPitch = window.AndroidBridge.getSavedPitch ? Number(window.AndroidBridge.getSavedPitch()) : ttsPitch;
+      } catch (_) {}
+    } else {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Browser Default Voice';
+      sel.appendChild(opt);
+    }
+    document.querySelectorAll('#pitchPills .pill').forEach((p) => {
+      p.classList.toggle('active', Math.abs(parseFloat(p.dataset.pitch) - ttsPitch) < 0.03);
+    });
+    if (!dlg.open) dlg.showModal();
+  }
 
   function renderAllSpeedPills() {
     ['bibleSpeedPills', 'confSpeedPills', 'coachSpeedPills', 'readerSpeedPills'].forEach((boxId) => {
@@ -65,9 +125,7 @@ const BibleUI = (() => {
     AppUI.toast(`Read-aloud speed: ${ttsRate.toFixed(1)}x`);
   }
 
-  function getRate() {
-    return ttsRate;
-  }
+  function getRate() { return ttsRate; }
 
   function coachChime(freq = 640, dur = 0.16) {
     try {
@@ -101,7 +159,6 @@ const BibleUI = (() => {
     if (!targetTokens.length) return 100;
     const alts = Array.isArray(alternatives) ? alternatives : [String(alternatives || '')];
     let bestPct = 0;
-
     for (const alt of alts) {
       const spokenTokens = normaliseTokens(alt);
       if (!spokenTokens.length) continue;
@@ -123,8 +180,7 @@ const BibleUI = (() => {
   function splitIntoLines(mod) {
     const lines = [];
     (mod.paragraphs || []).forEach((p) => {
-      const sents = p.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/);
-      sents.forEach((s) => {
+      p.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/).forEach((s) => {
         const clean = s.trim();
         if (clean.length > 3) lines.push(clean);
       });
@@ -230,11 +286,8 @@ const BibleUI = (() => {
     if (closeModal && el('coachDialog').open) el('coachDialog').close();
   }
 
-  // Native callbacks from MainActivity.kt
   window.onNativeTtsDone = (uttId) => {
-    if (coachActive && String(uttId).startsWith('coach_')) {
-      onCoachLineSpoken();
-    }
+    if (coachActive && String(uttId).startsWith('coach_')) onCoachLineSpoken();
   };
 
   window.onNativeSpeechPartial = (text) => {
@@ -347,10 +400,16 @@ const BibleUI = (() => {
   }
 
   async function jumpToRef(refStr) {
+    const m = refStr.trim().match(/^((?:[123]\s+)?[A-Za-z]+)\s+(\d+)(?::(\d+(?:-\d+)?))?/);
+    if (!m) return AppUI.toast(`Could not parse ${refStr}`);
+
+    if (preferYouVersion) {
+      openInYouVersion(buildYouVersionUrl(m[1], m[2], m[3] || ''));
+      return;
+    }
+
     await ensureKJV();
     if (!kjv) return;
-    const m = refStr.trim().match(/^((?:[123]\s+)?[A-Za-z]+)\s+(\d+)(?::(\d+))?/);
-    if (!m) return AppUI.toast(`Could not parse ${refStr}`);
     let bookName = m[1].toLowerCase().trim();
     bookName = BOOK_ALIASES[bookName] ? BOOK_ALIASES[bookName].toLowerCase() : bookName;
     const idx = kjv.findIndex((b) => b.name.toLowerCase() === bookName || b.name.toLowerCase().startsWith(bookName));
@@ -362,7 +421,8 @@ const BibleUI = (() => {
     el('bibleChapter').value = curChapIdx;
     switchSub('bible');
     AppUI.switchTab('word');
-    renderChapter(m[3] ? parseInt(m[3], 10) : 0);
+    const firstVerse = m[3] ? parseInt(m[3].split('-')[0], 10) : 0;
+    renderChapter(firstVerse);
   }
 
   function doSearch(q) {
@@ -518,8 +578,7 @@ const BibleUI = (() => {
     const today = ScheduleEngine.getToday();
     const mods = getTodayModules();
     el('confModalTitle').textContent = `${today ? today.day.label : 'Today'}: Speak Aloud`;
-    const body = el('confModalBody');
-    body.innerHTML = mods.map((m) =>
+    el('confModalBody').innerHTML = mods.map((m) =>
       `<div class="mb-2"><div class="eyebrow">${m.title}</div><div class="mt-1">${m.paragraphs.map((p) => `<p>${p}</p>`).join('')}</div></div>`
     ).join('<hr style="border-color:var(--border);margin:14px 0;">');
     el('confDialog').showModal();
@@ -529,11 +588,70 @@ const BibleUI = (() => {
     highlights = await AppDB.getKV('bibleHighlights', {});
     ttsRate = await AppDB.getKV('ttsRate', 1.0);
     coachManualMode = await AppDB.getKV('coachManualMode', false);
+    yvVersion = await AppDB.getKV('yvVersion', '116');
+    preferYouVersion = await AppDB.getKV('preferYouVersion', false);
+
     const resp = await fetch('./data/confessions.json');
     conf = await resp.json();
     renderConfPills();
     renderConfModule();
     renderAllSpeedPills();
+
+    el('yvVersion').value = yvVersion;
+    el('yvVersion').addEventListener('change', async (e) => {
+      yvVersion = e.target.value;
+      await AppDB.setKV('yvVersion', yvVersion);
+    });
+    el('chkPreferYouVersion').checked = preferYouVersion;
+    el('chkPreferYouVersion').addEventListener('change', async (e) => {
+      preferYouVersion = e.target.checked;
+      await AppDB.setKV('preferYouVersion', preferYouVersion);
+    });
+    el('btnOpenYouVersion').addEventListener('click', () => {
+      const bookName = kjv ? kjv[curBookIdx].name : 'Joshua';
+      openInYouVersion(buildYouVersionUrl(bookName, curChapIdx + 1));
+    });
+
+    // Voice picker wiring
+    ['btnOpenVoicePickerBible', 'btnOpenVoicePickerConf', 'btnOpenVoicePickerSet'].forEach((id) => {
+      el(id)?.addEventListener('click', openVoicePicker);
+    });
+    el('btnCloseVoice').addEventListener('click', () => el('voiceDialog').close());
+    document.querySelectorAll('#pitchPills .pill').forEach((p) => {
+      p.addEventListener('click', () => {
+        ttsPitch = parseFloat(p.dataset.pitch);
+        document.querySelectorAll('#pitchPills .pill').forEach((x) => x.classList.toggle('active', x === p));
+      });
+    });
+    el('btnSaveVoice').addEventListener('click', () => {
+      const vName = el('voiceSelect').value;
+      if (hasNative() && window.AndroidBridge.setVoice) {
+        window.AndroidBridge.setVoice(vName, ttsPitch);
+      }
+      el('voiceDialog').close();
+      AppUI.toast('Voice and pitch saved!');
+    });
+    el('btnPreviewVoice').addEventListener('click', () => {
+      const vName = el('voiceSelect').value;
+      const sample = 'This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night.';
+      if (hasNative() && window.AndroidBridge.setVoice) {
+        window.AndroidBridge.setVoice(vName, ttsPitch);
+        window.AndroidBridge.speakText(sample, ttsRate);
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(sample);
+        u.rate = ttsRate;
+        u.pitch = ttsPitch;
+        window.speechSynthesis.speak(u);
+      }
+    });
+    el('btnInstallHdVoices').addEventListener('click', () => {
+      if (hasNative() && window.AndroidBridge.openTtsSettings) {
+        window.AndroidBridge.openTtsSettings();
+      } else {
+        AppUI.toast('Open Android Settings > Text-to-speech to install HD voices.');
+      }
+    });
 
     document.querySelectorAll('#wordSubTabs .seg-btn').forEach((b) => b.addEventListener('click', () => switchSub(b.dataset.sub)));
     el('bibleBook').addEventListener('change', (e) => { curBookIdx = Number(e.target.value); curChapIdx = 0; populateChapters(); renderChapter(); });
