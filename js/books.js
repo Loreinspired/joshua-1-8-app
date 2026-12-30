@@ -86,20 +86,42 @@ const BooksUI = (() => {
     el('readerContent').innerHTML = `<h4>${ch.title}</h4><div class="mt-1">${ch.paragraphs.map((p) => `<p>${p}</p>`).join('')}</div>`;
   }
 
+  const isNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative());
+
+  function nativeSpeak(text, rate = 0.94) {
+    if (isNative()) {
+      window.AndroidBridge.speakText(text, rate);
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = rate;
+      window.speechSynthesis.speak(u);
+    }
+  }
+
   function stopReaderTTS() {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (isNative()) window.AndroidBridge.stopSpeech();
+    else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     readerTTS = false;
     el('btnReaderListen').textContent = 'Listen';
   }
 
   function toggleReaderTTS() {
-    if (!('speechSynthesis' in window) || !readerBook) return AppUI.toast('Read-Aloud not supported here.');
+    if (!readerBook) return;
+    if (!isNative() && !('speechSynthesis' in window)) return AppUI.toast('Read-Aloud not supported here.');
     if (readerTTS) {
       stopReaderTTS();
       return;
     }
     const ch = readerBook.chapters[readerChapIdx];
-    const u = new SpeechSynthesisUtterance(`${ch.title}. ${ch.paragraphs.join(' ')}`);
+    const full = `${ch.title}. ${ch.paragraphs.join(' ')}`;
+    if (isNative()) {
+      readerTTS = true;
+      el('btnReaderListen').textContent = 'Stop';
+      window.AndroidBridge.speakText(full, 0.94);
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(full);
     u.rate = 0.94;
     u.onend = stopReaderTTS;
     u.onerror = stopReaderTTS;
@@ -196,11 +218,7 @@ const BooksUI = (() => {
         AppUI.toast('Copied paragraph to clipboard.');
       });
       div.querySelector('[data-listen]').addEventListener('click', () => {
-        if (!('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(c.text);
-        u.rate = 0.9;
-        window.speechSynthesis.speak(u);
+        nativeSpeak(c.text, 0.9);
       });
       vault.appendChild(div);
     });
@@ -266,11 +284,8 @@ const BooksUI = (() => {
     el('btnHearParagraph').addEventListener('click', () => {
       const txt = el('castleBody').value.trim();
       if (!txt) return AppUI.toast('Write a paragraph first.');
-      if (!('speechSynthesis' in window)) return AppUI.toast('Read-Aloud unavailable.');
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(txt);
-      u.rate = 0.9;
-      window.speechSynthesis.speak(u);
+      if (!isNative() && !('speechSynthesis' in window)) return AppUI.toast('Read-Aloud unavailable.');
+      nativeSpeak(txt, 0.9);
     });
 
     el('btnSaveCastle').addEventListener('click', async () => {

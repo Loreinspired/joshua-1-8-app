@@ -167,12 +167,15 @@ const BibleUI = (() => {
   }
 
   function toggleReadAloud() {
-    if (!('speechSynthesis' in window) || !kjv) {
+    const btn = el('btnReadChapAudio');
+    const isNative = !!(window.AndroidBridge && window.AndroidBridge.isNative());
+    if (!isNative && !('speechSynthesis' in window)) {
       return AppUI.toast('Read-Aloud voice is not available on this device.');
     }
-    const btn = el('btnReadChapAudio');
+    if (!kjv) return;
     if (readingTTS) {
-      window.speechSynthesis.cancel();
+      if (isNative) window.AndroidBridge.stopSpeech();
+      else window.speechSynthesis.cancel();
       readingTTS = false;
       btn.textContent = 'Listen Chapter';
       return;
@@ -180,6 +183,12 @@ const BibleUI = (() => {
     const book = kjv[curBookIdx];
     const verses = book.chapters[curChapIdx] || [];
     const text = `${book.name}, chapter ${curChapIdx + 1}. ` + verses.join(' ');
+    if (isNative) {
+      readingTTS = true;
+      btn.textContent = 'Stop Audio';
+      window.AndroidBridge.speakText(text, 0.94);
+      return;
+    }
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 0.94;
     u.onend = () => { readingTTS = false; btn.textContent = 'Listen Chapter'; };

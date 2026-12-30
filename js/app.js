@@ -110,6 +110,10 @@ const AppUI = (() => {
   }
 
   function initPWA() {
+    if (window.AndroidBridge && window.AndroidBridge.isNative()) {
+      el('btnInstall').hidden = true;
+      return;
+    }
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -126,6 +130,20 @@ const AppUI = (() => {
       el('btnInstall').hidden = true;
     });
   }
+
+  window.handleAndroidBack = () => {
+    const openDlg = Array.from(document.querySelectorAll('dialog')).find((d) => d.open);
+    if (openDlg) {
+      openDlg.close();
+      return true;
+    }
+    const activeView = document.querySelector('.view.active');
+    if (activeView && activeView.id !== 'view-now') {
+      switchTab('now');
+      return true;
+    }
+    return false;
+  };
 
   async function init() {
     document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));

@@ -233,14 +233,33 @@ const PrayerEngine = (() => {
     render();
   }
 
+  const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative());
+  let nativeCompletedHandled = false;
+
   async function startSession() {
     if (running) return;
     running = true;
+    nativeCompletedHandled = false;
     silenceSec = 0;
     nudged = false;
     pausedForGrace = false;
     el('btnPrayStart').textContent = 'Praying...';
     el('btnPrayStart').disabled = true;
+
+    if (hasNative()) {
+      el('micPrivacyNote').textContent = 'Native screen-off Prayer Guard active (100% on-device RAM only).';
+      setStatus('Listening (screen-off ready)...', 'speaking');
+      window.AndroidBridge.startPrayerGuard(
+        cfg.mode,
+        cfg.sensitivity,
+        cfg.nudgeSec,
+        cfg.resetSec,
+        cfg.voicePrompt,
+        cfg.useMic
+      );
+      return;
+    }
+
     await requestWakeLock();
     await startMic();
     vadTimer = setInterval(() => {
@@ -252,6 +271,9 @@ const PrayerEngine = (() => {
   }
 
   async function finishSession(completedGoal = false) {
+    if (hasNative()) {
+      try { window.AndroidBridge.stopPrayerGuard(); } catch (_) {}
+    }
     running = false;
     clearInterval(tickTimer);
     clearInterval(vadTimer);
@@ -268,9 +290,11 @@ const PrayerEngine = (() => {
       log.tonguesResets = (log.tonguesResets || 0) + resets;
       await AppDB.saveLog(log);
       if (completedGoal) {
-        vibrate([250, 120, 250, 120, 500]);
-        beep(660, 0.5);
-        speakPrompt('One full hour of prayer completed. Well done.');
+        if (!hasNative()) {
+          vibrate([250, 120, 250, 120, 500]);
+          beep(660, 0.5);
+          speakPrompt('One full hour of prayer completed. Well done.');
+        }
         AppUI.toast('60-minute tongues goal completed and saved!');
       } else {
         AppUI.toast(`Saved ${mins} min of praying in tongues.`);
@@ -286,7 +310,35 @@ const PrayerEngine = (() => {
 
   async function saveCfg() {
     await AppDB.setKV('prayCfg', cfg);
+    if (hasNative()) {
+      try {
+        window.AndroidBridge.updatePrayerConfig(
+          cfg.mode,
+          cfg.sensitivity,
+          cfg.nudgeSec,
+          cfg.resetSec,
+          cfg.voicePrompt,
+          cfg.useMic
+        );
+      } catch (_) {}
+    }
   }
+
+  window.onNativePrayerUpdate = (state) => {
+    if (!state) return;
+    elapsedSec = state.elapsedSec || 0;
+    resets = state.resets || 0;
+    lastLevel = state.level || 0;
+    running = !!state.running;
+    el('btnPrayStart').textContent = running ? 'Praying...' : 'Start Praying';
+    el('btnPrayStart').disabled = running;
+    setStatus(state.status || (running ? 'Listening...' : 'Ready to begin'), state.ringClass || '');
+    render();
+    if (state.completed && !nativeCompletedHandled) {
+      nativeCompletedHandled = true;
+      finishSession(true);
+    }
+  };
 
   async function init() {
     const saved = await AppDB.getKV('prayCfg', null);
@@ -323,7 +375,11 @@ const PrayerEngine = (() => {
     el('btnPrayStart').addEventListener('click', startSession);
     el('btnPrayGrace').addEventListener('click', () => {
       if (!running) return AppUI.toast('Start the prayer clock first.');
-      graceUntil = Date.now() + 60000;
+      if (hasNative()) {
+        window.AndroidBridge.pausePrayerGuard(60);
+      } else {
+        graceUntil = Date.now() + 60000;
+      }
       AppUI.toast('60-second grace pause active.');
     });
     el('btnPrayStop').addEventListener('click', () => finishSession(false));

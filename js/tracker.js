@@ -68,10 +68,28 @@ const TrackerUI = (() => {
     });
 
     el('btnEnableNotif').addEventListener('click', async () => {
+      if (window.AndroidBridge && window.AndroidBridge.isNative()) {
+        window.AndroidBridge.scheduleAlarms();
+        AppUI.toast('Native weekly WAT alarms refreshed!');
+        return;
+      }
       if (!('Notification' in window)) return AppUI.toast('Notifications not supported on this browser.');
       const perm = await Notification.requestPermission();
       AppUI.toast(perm === 'granted' ? 'Block notifications enabled!' : 'Notifications declined.');
     });
+
+    if (window.AndroidBridge && window.AndroidBridge.isNative()) {
+      const batBtn = el('btnAndroidBattery');
+      const alarmBtn = el('btnAndroidAlarms');
+      if (batBtn) {
+        batBtn.classList.remove('hidden');
+        batBtn.addEventListener('click', () => window.AndroidBridge.openAppSettings());
+      }
+      if (alarmBtn) {
+        alarmBtn.classList.remove('hidden');
+        alarmBtn.addEventListener('click', () => window.AndroidBridge.openExactAlarmSettings());
+      }
+    }
 
     el('btnExportBackup').addEventListener('click', async () => {
       const payload = await AppDB.exportJSON();
