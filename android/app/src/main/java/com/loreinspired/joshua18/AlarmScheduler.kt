@@ -77,7 +77,22 @@ object AlarmScheduler {
         WeeklyAlarm(904, Calendar.THURSDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
         WeeklyAlarm(905, Calendar.FRIDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
         WeeklyAlarm(906, Calendar.SATURDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
-        WeeklyAlarm(907, Calendar.SUNDAY, 3, 30, "AUTO_SYNC", "Background sermon sync")
+        WeeklyAlarm(907, Calendar.SUNDAY, 3, 30, "AUTO_SYNC", "Background sermon sync"),
+        // Smart Catch-Up Nudges (4:00 PM & 7:30 PM WAT - only fires if a daily discipline is still short)
+        WeeklyAlarm(851, Calendar.MONDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(852, Calendar.TUESDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(853, Calendar.WEDNESDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(854, Calendar.THURSDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(855, Calendar.FRIDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(856, Calendar.SATURDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(857, Calendar.SUNDAY, 16, 0, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(861, Calendar.MONDAY, 19, 30, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(862, Calendar.TUESDAY, 19, 30, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(863, Calendar.WEDNESDAY, 19, 30, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(864, Calendar.THURSDAY, 19, 30, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(865, Calendar.FRIDAY, 19, 30, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(866, Calendar.SATURDAY, 19, 30, "CATCHUP", "Smart catch-up"),
+        WeeklyAlarm(867, Calendar.SUNDAY, 19, 30, "CATCHUP", "Smart catch-up")
     )
 
     fun scheduleAll(context: Context) {

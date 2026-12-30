@@ -18,6 +18,8 @@ import java.util.TimeZone
 
 object SermonSyncManager {
     const val CATALOG_URL = "https://loreinspired.github.io/joshua-1-8-app/data/messages.json"
+    const val CONFESSIONS_URL = "https://loreinspired.github.io/joshua-1-8-app/data/confessions.json"
+    const val READING_PLAN_URL = "https://loreinspired.github.io/joshua-1-8-app/data/reading_plan.json"
     const val PREF_AUTO_SYNC = "sermon_auto_sync"
     const val PREF_LAST_SYNC_MS = "sermon_last_sync_ms"
     const val PREF_LAST_SYNC_STATUS = "sermon_last_sync_status"
@@ -29,7 +31,15 @@ object SermonSyncManager {
 
     fun sermonsDir(context: Context): File = File(context.filesDir, "sermons").apply { mkdirs() }
 
+    fun voicesDir(context: Context): File = File(context.filesDir, "voices").apply { mkdirs() }
+
+    fun booksDir(context: Context): File = File(context.filesDir, "books").apply { mkdirs() }
+
     fun catalogFile(context: Context): File = File(sermonsDir(context), "catalog.json")
+
+    fun confessionsFile(context: Context): File = File(sermonsDir(context), "confessions.json")
+
+    fun readingPlanFile(context: Context): File = File(sermonsDir(context), "reading_plan.json")
 
     fun watDateString(offsetDays: Int): String {
         val cal = Calendar.getInstance(TimeZone.getTimeZone("Africa/Lagos"))
@@ -56,6 +66,24 @@ object SermonSyncManager {
     fun getCachedCatalogJson(context: Context): String {
         return try {
             val f = catalogFile(context)
+            if (f.exists() && f.length() > 50L) f.readText(Charsets.UTF_8) else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun getCachedConfessionsJson(context: Context): String {
+        return try {
+            val f = confessionsFile(context)
+            if (f.exists() && f.length() > 50L) f.readText(Charsets.UTF_8) else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun getCachedReadingPlanJson(context: Context): String {
+        return try {
+            val f = readingPlanFile(context)
             if (f.exists() && f.length() > 50L) f.readText(Charsets.UTF_8) else ""
         } catch (_: Exception) {
             ""
@@ -288,6 +316,40 @@ object SermonSyncManager {
         } else {
             "Catalogue updated (no scheduled audio yet)."
         }
+
+        // Also sync Church Reading Plan & Studio AI Confessions metadata
+        try {
+            val plan = downloadText(READING_PLAN_URL)
+            if (JSONObject(plan).optJSONArray("days") != null) {
+                readingPlanFile(context).writeText(plan, Charsets.UTF_8)
+            }
+        } catch (_: Exception) {}
+
+        try {
+            val conf = downloadText(CONFESSIONS_URL)
+            val confObj = JSONObject(conf)
+            val mods = confObj.optJSONArray("modules")
+            if (mods != null) {
+                confessionsFile(context).writeText(conf, Charsets.UTF_8)
+                val vDir = voicesDir(context)
+                for (i in 0 until mods.length()) {
+                    val m = mods.optJSONObject(i) ?: continue
+                    val mid = safeId(m.optString("id"))
+                    val url = m.optString("aiAudioUrl", "")
+                    if (mid.isNotBlank() && url.isNotBlank()) {
+                        val vf = File(vDir, "$mid.mp3")
+                        if (!vf.exists() || vf.length() < 5120L) {
+                            downloadFile(url, vf)
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+
+        // Also flush any unsynced ledger entries to Google Sheets
+        try {
+            CloudLedgerSync.syncAsync(context)
+        } catch (_: Exception) {}
 
         prefs.edit()
             .putLong(PREF_LAST_SYNC_MS, System.currentTimeMillis())

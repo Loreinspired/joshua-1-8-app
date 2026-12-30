@@ -39,6 +39,7 @@ class SermonAudioService : Service() {
         const val ACTION_SEEK = "com.loreinspired.joshua18.SERMON_SEEK"
         const val ACTION_SEEK_BY = "com.loreinspired.joshua18.SERMON_SEEK_BY"
         const val ACTION_SPEED = "com.loreinspired.joshua18.SERMON_SPEED"
+        const val ACTION_SET_MODE = "com.loreinspired.joshua18.SERMON_SET_MODE"
         const val ACTION_STOP = "com.loreinspired.joshua18.SERMON_STOP"
         const val ACTION_STATE = "com.loreinspired.joshua18.SERMON_STATE"
         const val EXTRA_JSON = "json"
@@ -61,20 +62,46 @@ class SermonAudioService : Service() {
     private var currentSpeed = 1.0f
     private var pendingSeekSec = -1
     private var lastSaveMs = 0L
+    private var playbackMode = "playlist" // playlist | loop_one | loop_part
+    private var partStartSec = 0
+    private var partEndSec = 0
+    private var playingTicks = 0
 
     private val ticker = object : Runnable {
         override fun run() {
             val p = player
             if (p != null && isPrepared) {
                 val now = System.currentTimeMillis()
-                if (p.isPlaying && now - lastSaveMs >= 3000L) {
-                    saveCurrentPos()
-                    lastSaveMs = now
-                }
-                broadcastState("")
                 if (p.isPlaying) {
+                    playingTicks += 1
+                    // Auto-log 1 minute of Word/NRCC every 60 seconds of active playback
+                    if (playingTicks >= 120) {
+                        playingTicks = 0
+                        try {
+                            Joshua18LedgerDb.get(this@SermonAudioService).logWordMinutes(
+                                Joshua18LedgerDb.watDate(0),
+                                Joshua18LedgerDb.watTime(),
+                                "NRCC Sermon",
+                                currentTitle,
+                                1,
+                                "Auto"
+                            )
+                        } catch (_: Exception) {}
+                    }
+                    // Loop Part / short repeat support
+                    if (playbackMode == "loop_part" && partEndSec > partStartSec + 5) {
+                        val curSec = p.currentPosition / 1000
+                        if (curSec >= partEndSec) {
+                            try { p.seekTo(partStartSec * 1000) } catch (_: Exception) {}
+                        }
+                    }
+                    if (now - lastSaveMs >= 3000L) {
+                        saveCurrentPos()
+                        lastSaveMs = now
+                    }
                     updateNotification()
                 }
+                broadcastState("")
             }
             handler.postDelayed(this, 500L)
         }
@@ -91,6 +118,7 @@ class SermonAudioService : Service() {
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        playbackMode = prefs.getString("playback_mode", "playlist") ?: "playlist"
         createChannel()
         ContextCompat.registerReceiver(
             this,
@@ -154,6 +182,13 @@ class SermonAudioService : Service() {
                 val sp = intent.getFloatExtra("speed", 1.0f).coerceIn(0.6f, 2.0f)
                 currentSpeed = sp
                 applySpeed()
+                broadcastState("")
+            }
+            ACTION_SET_MODE -> {
+                playbackMode = intent.getStringExtra("mode") ?: "playlist"
+                partStartSec = intent.getIntExtra("partStartSec", 0).coerceAtLeast(0)
+                partEndSec = intent.getIntExtra("partEndSec", 0).coerceAtLeast(0)
+                prefs.edit().putString("playback_mode", playbackMode).apply()
                 broadcastState("")
             }
             ACTION_STOP -> handleStop()
@@ -264,6 +299,22 @@ class SermonAudioService : Service() {
                 }
                 setOnCompletionListener {
                     prefs.edit().putInt("pos_${safeId(currentId)}", 0).apply()
+                    if (playbackMode == "loop_one") {
+                        try {
+                            it.seekTo(0)
+                            it.start()
+                        } catch (_: Exception) {}
+                        updateNotification()
+                        broadcastState("")
+                        return@setOnCompletionListener
+                    }
+                    if (playbackMode == "playlist") {
+                        val next = findNextPlayableSermon(currentId)
+                        if (next != null) {
+                            handlePlayOrResume(next.first, next.second, next.third, 0, currentSpeed)
+                            return@setOnCompletionListener
+                        }
+                    }
                     updateNotification()
                     broadcastState("")
                 }
@@ -349,6 +400,30 @@ class SermonAudioService : Service() {
         wakeLock = null
     }
 
+    private fun findNextPlayableSermon(afterId: String): Triple<String, String, String>? {
+        return try {
+            val raw = SermonSyncManager.getCachedCatalogJson(this)
+            if (raw.isBlank()) return null
+            val arr = JSONObject(raw).optJSONArray("sermons") ?: return null
+            val playable = mutableListOf<Triple<String, String, String>>()
+            for (i in 0 until arr.length()) {
+                val s = arr.optJSONObject(i) ?: continue
+                val id = s.optString("id")
+                val url = s.optString("audioUrl", "")
+                val local = File(File(filesDir, "sermons"), "${safeId(id)}.mp3")
+                if (url.isNotBlank() || (local.exists() && local.length() > 10240L)) {
+                    playable.add(Triple(id, s.optString("title", id), url))
+                }
+            }
+            if (playable.size < 2) return null
+            val idx = playable.indexOfFirst { it.first == afterId }
+            val nextIdx = if (idx >= 0) (idx + 1) % playable.size else 0
+            playable[nextIdx]
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun broadcastState(error: String) {
         val p = player
         val playing = p != null && isPrepared && p.isPlaying
@@ -361,6 +436,7 @@ class SermonAudioService : Service() {
             put("currentSec", curSec)
             put("durationSec", durSec)
             put("speed", currentSpeed.toDouble())
+            put("playbackMode", playbackMode)
             put("error", error)
         }.toString()
         sendBroadcast(Intent(ACTION_STATE).apply {

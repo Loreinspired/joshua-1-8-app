@@ -1,17 +1,16 @@
-/* Offline KJV Bible Reader, Search, YouVersion Integration, HD Voice Picker & Call-and-Response Confession Coach */
+/* 100% In-App Bible Reader, Church Reading Plan, Studio AI Male Voice Confessions & Call-and-Response Coach */
 const BibleUI = (() => {
   let kjv = null;
   let conf = null;
+  let readingPlan = null;
   let curBookIdx = 5; // Joshua
   let curChapIdx = 0; // Chapter 1
   let curModId = 'cardinal';
   let highlights = {};
   let readingTTS = false;
-  let confContinuousTTS = false;
+  let confPlayingAI = false;
   let ttsRate = 1.0;
-  let ttsPitch = 0.95;
-  let yvVersion = '116'; // NLT default
-  let preferYouVersion = false;
+  let autoBibleSec = 0;
   const SPEEDS = [0.8, 1.0, 1.2, 1.4, 1.6];
 
   // Coach state
@@ -23,24 +22,6 @@ const BibleUI = (() => {
   let coachManualMode = false;
   let coachAdvanceTimer = null;
 
-  // Complete 66-book USFM map for YouVersion deep links
-  const USFM_BY_NAME = {
-    'genesis': 'gen', 'exodus': 'exo', 'leviticus': 'lev', 'numbers': 'num', 'deuteronomy': 'deu',
-    'joshua': 'jos', 'judges': 'jdg', 'ruth': 'rut', '1 samuel': '1sa', '2 samuel': '2sa',
-    '1 kings': '1ki', '2 kings': '2ki', '1 chronicles': '1ch', '2 chronicles': '2ch', 'ezra': 'ezr',
-    'nehemiah': 'neh', 'esther': 'est', 'job': 'job', 'psalms': 'psa', 'psalm': 'psa', 'proverbs': 'pro',
-    'ecclesiastes': 'ecc', 'song of solomon': 'sng', 'isaiah': 'isa', 'jeremiah': 'jer',
-    'lamentations': 'lam', 'ezekiel': 'ezk', 'daniel': 'dan', 'hosea': 'hos', 'joel': 'jol',
-    'amos': 'amo', 'obadiah': 'oba', 'jonah': 'jon', 'micah': 'mic', 'nahum': 'nam',
-    'habakkuk': 'hab', 'zephaniah': 'zep', 'haggai': 'hag', 'zechariah': 'zec', 'malachi': 'mal',
-    'matthew': 'mat', 'mark': 'mrk', 'luke': 'luk', 'john': 'jhn', 'acts': 'act', 'romans': 'rom',
-    '1 corinthians': '1co', '2 corinthians': '2co', 'galatians': 'gal', 'ephesians': 'eph',
-    'philippians': 'php', 'colossians': 'col', '1 thessalonians': '1th', '2 thessalonians': '2th',
-    '1 timothy': '1ti', '2 timothy': '2ti', 'titus': 'tit', 'philemon': 'phm', 'hebrews': 'heb',
-    'james': 'jas', '1 peter': '1pe', '2 peter': '2pe', '1 john': '1jn', '2 john': '2jn',
-    '3 john': '3jn', 'jude': 'jud', 'revelation': 'rev'
-  };
-
   const BOOK_ALIASES = {
     psalm: 'Psalms', psalms: 'Psalms', gen: 'Genesis', duet: 'Deuteronomy', deut: 'Deuteronomy',
     proverb: 'Proverbs', '1 corithians': '1 Corinthians', '1corithians': '1 Corinthians',
@@ -51,57 +32,6 @@ const BibleUI = (() => {
 
   const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative());
   function el(id) { return document.getElementById(id); }
-
-  function buildYouVersionUrl(bookName, chapNum, versePart = '') {
-    const clean = (bookName || 'Joshua').toLowerCase().trim();
-    const mapped = BOOK_ALIASES[clean] ? BOOK_ALIASES[clean].toLowerCase() : clean;
-    const code = USFM_BY_NAME[mapped] || USFM_BY_NAME[Object.keys(USFM_BY_NAME).find((k) => k.startsWith(mapped))] || 'jos';
-    const v = versePart ? `.${versePart.replace(/\s+/g, '')}` : '';
-    return `https://www.bible.com/bible/${yvVersion}/${code}.${chapNum}${v}`;
-  }
-
-  function openInYouVersion(url) {
-    if (hasNative() && window.AndroidBridge.openYouVersion) {
-      window.AndroidBridge.openYouVersion(url);
-    } else {
-      window.open(url, '_blank', 'noopener');
-    }
-  }
-
-  function openVoicePicker() {
-    const dlg = el('voiceDialog');
-    const sel = el('voiceSelect');
-    sel.innerHTML = '';
-    if (hasNative() && window.AndroidBridge.listEnglishVoices) {
-      try {
-        const list = JSON.parse(window.AndroidBridge.listEnglishVoices() || '[]');
-        if (!list.length) {
-          const opt = document.createElement('option');
-          opt.value = '';
-          opt.textContent = 'Default Android English Voice';
-          sel.appendChild(opt);
-        } else {
-          list.forEach((v) => {
-            const opt = document.createElement('option');
-            opt.value = v.name;
-            opt.textContent = v.label;
-            if (v.active) opt.selected = true;
-            sel.appendChild(opt);
-          });
-        }
-        ttsPitch = window.AndroidBridge.getSavedPitch ? Number(window.AndroidBridge.getSavedPitch()) : ttsPitch;
-      } catch (_) {}
-    } else {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = 'Browser Default Voice';
-      sel.appendChild(opt);
-    }
-    document.querySelectorAll('#pitchPills .pill').forEach((p) => {
-      p.classList.toggle('active', Math.abs(parseFloat(p.dataset.pitch) - ttsPitch) < 0.03);
-    });
-    if (!dlg.open) dlg.showModal();
-  }
 
   function renderAllSpeedPills() {
     ['bibleSpeedPills', 'confSpeedPills', 'coachSpeedPills', 'readerSpeedPills'].forEach((boxId) => {
@@ -121,11 +51,41 @@ const BibleUI = (() => {
   async function setRate(rate) {
     ttsRate = rate;
     await AppDB.setKV('ttsRate', ttsRate);
+    const aiAudio = el('confAiAudio');
+    if (aiAudio) aiAudio.playbackRate = ttsRate;
     renderAllSpeedPills();
-    AppUI.toast(`Read-aloud speed: ${ttsRate.toFixed(1)}x`);
+    AppUI.toast(`Speed: ${ttsRate.toFixed(1)}x`);
   }
 
   function getRate() { return ttsRate; }
+
+  function switchSub(sub) {
+    document.querySelectorAll('#wordSubTabs .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.sub === sub));
+    el('wordMsgPane')?.classList.toggle('hidden', sub !== 'messages');
+    el('wordConfPane')?.classList.toggle('hidden', sub !== 'confessions');
+    el('wordBiblePane')?.classList.toggle('hidden', sub !== 'bible');
+  }
+
+  function startAutoBibleTimer() {
+    setInterval(() => {
+      const wordView = el('view-word');
+      const biblePane = el('wordBiblePane');
+      const isVisible = document.visibilityState === 'visible' &&
+        wordView && wordView.classList.contains('active') &&
+        biblePane && !biblePane.classList.contains('hidden');
+      if (!isVisible) return;
+      autoBibleSec += 1;
+      if (autoBibleSec >= 60) {
+        autoBibleSec = 0;
+        const bookName = kjv ? `${kjv[curBookIdx].name} ${curChapIdx + 1}` : 'Bible Reading';
+        if (hasNative() && window.AndroidBridge.logAutoWordMinutes) {
+          window.AndroidBridge.logAutoWordMinutes('Bible', bookName, 1);
+          const b = el('bibleAutoBadge');
+          if (b) b.textContent = 'Saved ✓';
+        }
+      }
+    }, 1000);
+  }
 
   function coachChime(freq = 640, dur = 0.16) {
     try {
@@ -164,12 +124,9 @@ const BibleUI = (() => {
       if (!spokenTokens.length) continue;
       let matched = 0;
       for (const tw of targetTokens) {
-        const hit = spokenTokens.some((sw) => {
-          if (sw === tw) return true;
-          if (tw.length >= 5 && sw.length >= 4 && (sw.startsWith(tw.slice(0, 4)) || tw.startsWith(sw.slice(0, 4)))) return true;
-          return false;
-        });
-        if (hit) matched++;
+        if (spokenTokens.some((sw) => sw === tw || (tw.length >= 5 && sw.length >= 4 && (sw.startsWith(tw.slice(0, 4)) || tw.startsWith(sw.slice(0, 4)))))) {
+          matched++;
+        }
       }
       const pct = Math.round((matched / targetTokens.length) * 100);
       if (pct > bestPct) bestPct = pct;
@@ -195,8 +152,7 @@ const BibleUI = (() => {
   function updateCoachUI(status, statusClass = 'pill-gold', heard = null) {
     el('coachTitle').textContent = coachTitle;
     el('coachCounter').textContent = `Line ${Math.min(coachIdx + 1, coachLines.length)} of ${coachLines.length}`;
-    const pct = coachLines.length ? Math.round((coachIdx / coachLines.length) * 100) : 0;
-    el('coachProgress').style.width = `${pct}%`;
+    el('coachProgress').style.width = `${coachLines.length ? Math.round((coachIdx / coachLines.length) * 100) : 0}%`;
     el('coachLineText').textContent = coachLines[coachIdx] || 'Confession complete. Amen!';
     const st = el('coachStatus');
     st.className = `pill ${statusClass}`;
@@ -217,7 +173,6 @@ const BibleUI = (() => {
     updateCoachUI('Coach speaking...', 'pill-gold', 'Listen carefully, then repeat aloud...');
     coachUttCounter += 1;
     const uttId = `coach_${coachUttCounter}`;
-
     if (hasNative()) {
       window.AndroidBridge.stopSpeechConfirm();
       window.AndroidBridge.speakCoachLine(line, ttsRate, uttId);
@@ -235,17 +190,13 @@ const BibleUI = (() => {
 
   function onCoachLineSpoken() {
     if (!coachActive) return;
-    if (coachManualMode) {
+    if (coachManualMode || !hasNative()) {
       updateCoachUI('Your turn: Repeat aloud', 'pill-emerald', 'Say the line aloud, then tap "I Said It".');
       return;
     }
-    if (hasNative()) {
-      updateCoachUI('Your turn: Repeat aloud!', 'pill-emerald', 'Listening for your voice...');
-      coachChime(520, 0.12);
-      window.AndroidBridge.startSpeechConfirm();
-    } else {
-      updateCoachUI('Your turn: Repeat aloud', 'pill-emerald', 'Say the line aloud, then tap "I Said It".');
-    }
+    updateCoachUI('Your turn: Repeat aloud!', 'pill-emerald', 'Listening for your voice...');
+    coachChime(520, 0.12);
+    window.AndroidBridge.startSpeechConfirm();
   }
 
   function handleConfirmed(pct, bestText) {
@@ -289,16 +240,10 @@ const BibleUI = (() => {
   window.onNativeTtsDone = (uttId) => {
     if (coachActive && String(uttId).startsWith('coach_')) onCoachLineSpoken();
   };
-
-  window.onNativeSpeechPartial = (text) => {
-    if (!coachActive) return;
-    el('coachHeardText').textContent = text;
-  };
-
+  window.onNativeSpeechPartial = (text) => { if (coachActive) el('coachHeardText').textContent = text; };
   window.onNativeSpeechResult = (alternatives) => {
     if (!coachActive) return;
-    const target = coachLines[coachIdx] || '';
-    const pct = matchSpokenLine(target, alternatives);
+    const pct = matchSpokenLine(coachLines[coachIdx] || '', alternatives);
     const best = Array.isArray(alternatives) && alternatives.length ? alternatives[0] : '';
     if (pct >= 55) {
       handleConfirmed(pct, best);
@@ -307,33 +252,19 @@ const BibleUI = (() => {
       updateCoachUI(`Repeat line (${pct}% matched)`, 'pill-danger', `"${best || 'Not clear'}" - try again.`);
       clearTimeout(coachAdvanceTimer);
       coachAdvanceTimer = setTimeout(() => {
-        if (coachActive && !coachManualMode && hasNative()) {
-          window.AndroidBridge.startSpeechConfirm();
-        }
+        if (coachActive && !coachManualMode && hasNative()) window.AndroidBridge.startSpeechConfirm();
       }, 1100);
     }
   };
-
   window.onNativeSpeechError = (code) => {
     if (!coachActive) return;
-    if (code === 2 || code === 1) {
-      updateCoachUI('Offline: Tap "I Said It" or enable manual mode', 'pill-danger', 'Speech recognition needs internet on this phone.');
-    } else if (code === 6 || code === 7) {
-      updateCoachUI('Did not catch that. Tap Listen Again', 'pill-gold', 'Speak clearly closer to your phone microphone.');
-    } else {
-      updateCoachUI('Mic/speech unavailable (use I Said It)', 'pill-gold', `Code ${code}: tap "I Said It" after repeating.`);
-    }
+    updateCoachUI('Tap "I Said It" after repeating', 'pill-gold', `Speech check paused (code ${code}).`);
   };
 
   async function ensureKJV() {
     if (kjv) return kjv;
-    try {
-      const resp = await fetch('./data/kjv.json');
-      kjv = await resp.json();
-    } catch (e) {
-      el('bibleVerses').textContent = 'Offline KJV Bible could not load yet. Connect once to cache it.';
-      return null;
-    }
+    const resp = await fetch('./data/kjv.json');
+    kjv = await resp.json();
     populateBookSelect();
     return kjv;
   }
@@ -370,7 +301,6 @@ const BibleUI = (() => {
     el('bibleChapHeading').textContent = `${book.name} ${curChapIdx + 1}`;
     const container = el('bibleVerses');
     container.innerHTML = '';
-
     verses.forEach((text, i) => {
       const vnum = i + 1;
       const key = `${book.name} ${curChapIdx + 1}:${vnum}`;
@@ -382,14 +312,10 @@ const BibleUI = (() => {
         highlights[key] = !highlights[key];
         p.classList.toggle('highlighted', !!highlights[key]);
         await AppDB.setKV('bibleHighlights', highlights);
-        if (highlights[key] && navigator.clipboard) {
-          navigator.clipboard.writeText(`${text} (${key} KJV)`).catch(() => {});
-          AppUI.toast(`Highlighted & copied ${key}`);
-        }
+        if (highlights[key]) AppUI.toast(`Highlighted ${key}`);
       });
       container.appendChild(p);
     });
-
     if (scrollVerse > 0) {
       const target = document.getElementById(`v-${scrollVerse}`);
       if (target) {
@@ -399,15 +325,10 @@ const BibleUI = (() => {
     }
   }
 
+  // Always opens 100% INSIDE the app!
   async function jumpToRef(refStr) {
     const m = refStr.trim().match(/^((?:[123]\s+)?[A-Za-z]+)\s+(\d+)(?::(\d+(?:-\d+)?))?/);
     if (!m) return AppUI.toast(`Could not parse ${refStr}`);
-
-    if (preferYouVersion) {
-      openInYouVersion(buildYouVersionUrl(m[1], m[2], m[3] || ''));
-      return;
-    }
-
     await ensureKJV();
     if (!kjv) return;
     let bookName = m[1].toLowerCase().trim();
@@ -438,30 +359,21 @@ const BibleUI = (() => {
       for (let c = 0; c < book.chapters.length && hits.length < 25; c++) {
         const verses = book.chapters[c];
         for (let v = 0; v < verses.length && hits.length < 25; v++) {
-          if (verses[v].toLowerCase().includes(query)) {
-            hits.push({ b, c, v: v + 1, name: book.name, text: verses[v] });
-          }
+          if (verses[v].toLowerCase().includes(query)) hits.push({ b, c, v: v + 1, name: book.name, text: verses[v] });
         }
       }
     }
     box.classList.remove('hidden');
-    if (!hits.length) {
-      box.innerHTML = '<p class="muted">No matching verses found.</p>';
-      return;
-    }
-    box.innerHTML = `<div class="eyebrow mb-2">${hits.length} MATCH${hits.length > 1 ? 'ES' : ''}</div>`;
+    if (!hits.length) { box.innerHTML = '<p class="muted">No matching verses found.</p>'; return; }
+    box.innerHTML = `<div class="eyebrow mb-2">${hits.length} MATCHES</div>`;
     hits.forEach((h) => {
       const div = document.createElement('div');
       div.className = 'timeline-item';
       div.innerHTML = `<div class="timeline-info"><div class="timeline-title">${h.name} ${h.c + 1}:${h.v}</div><div class="timeline-sub">${h.text}</div></div>`;
       div.addEventListener('click', () => {
-        curBookIdx = h.b;
-        curChapIdx = h.c;
-        el('bibleBook').value = curBookIdx;
-        populateChapters();
-        el('bibleChapter').value = curChapIdx;
-        box.classList.add('hidden');
-        renderChapter(h.v);
+        curBookIdx = h.b; curChapIdx = h.c;
+        el('bibleBook').value = curBookIdx; populateChapters(); el('bibleChapter').value = curChapIdx;
+        box.classList.add('hidden'); renderChapter(h.v);
       });
       box.appendChild(div);
     });
@@ -469,67 +381,99 @@ const BibleUI = (() => {
 
   function toggleReadAloud() {
     const btn = el('btnReadChapAudio');
-    if (!hasNative() && !('speechSynthesis' in window)) {
-      return AppUI.toast('Read-Aloud voice is not available on this device.');
-    }
     if (!kjv) return;
     if (readingTTS) {
       if (hasNative()) window.AndroidBridge.stopSpeech();
-      else window.speechSynthesis.cancel();
+      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       readingTTS = false;
       btn.textContent = 'Listen Chapter';
       return;
     }
     const book = kjv[curBookIdx];
-    const verses = book.chapters[curChapIdx] || [];
-    const text = `${book.name}, chapter ${curChapIdx + 1}. ` + verses.join(' ');
+    const text = `${book.name}, chapter ${curChapIdx + 1}. ` + (book.chapters[curChapIdx] || []).join(' ');
     if (hasNative()) {
       readingTTS = true;
       btn.textContent = 'Stop Audio';
       window.AndroidBridge.speakText(text, ttsRate);
-      return;
-    }
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = ttsRate;
-    u.onend = () => { readingTTS = false; btn.textContent = 'Listen Chapter'; };
-    u.onerror = () => { readingTTS = false; btn.textContent = 'Listen Chapter'; };
-    window.speechSynthesis.cancel();
-    readingTTS = true;
-    btn.textContent = 'Stop Audio';
-    window.speechSynthesis.speak(u);
-  }
-
-  function toggleConfContinuous() {
-    const btn = el('btnListenConfModule');
-    if (!conf) return;
-    if (confContinuousTTS) {
-      if (hasNative()) window.AndroidBridge.stopSpeech();
-      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      confContinuousTTS = false;
-      btn.textContent = 'Listen Continuous';
-      return;
-    }
-    const mod = conf.modules.find((m) => m.id === curModId) || conf.modules[0];
-    const text = `${mod.title}. ${splitIntoLines(mod).join(' ')}`;
-    if (hasNative()) {
-      confContinuousTTS = true;
-      btn.textContent = 'Stop Listening';
-      window.AndroidBridge.speakText(text, ttsRate);
     } else if ('speechSynthesis' in window) {
       const u = new SpeechSynthesisUtterance(text);
       u.rate = ttsRate;
-      u.onend = () => { confContinuousTTS = false; btn.textContent = 'Listen Continuous'; };
+      u.onend = () => { readingTTS = false; btn.textContent = 'Listen Chapter'; };
       window.speechSynthesis.cancel();
-      confContinuousTTS = true;
-      btn.textContent = 'Stop Listening';
+      readingTTS = true;
+      btn.textContent = 'Stop Audio';
       window.speechSynthesis.speak(u);
     }
   }
 
-  function switchSub(sub) {
-    document.querySelectorAll('#wordSubTabs .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.sub === sub));
-    el('wordBiblePane').classList.toggle('hidden', sub !== 'bible');
-    el('wordConfPane').classList.toggle('hidden', sub !== 'confessions');
+  function toggleConfAI() {
+    const btn = el('btnListenConfModule');
+    const audio = el('confAiAudio');
+    if (!conf) return;
+    const mod = conf.modules.find((m) => m.id === curModId) || conf.modules[0];
+
+    if (confPlayingAI) {
+      audio.pause();
+      if (hasNative()) window.AndroidBridge.stopSpeech();
+      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      confPlayingAI = false;
+      btn.textContent = 'Play AI Voice';
+      return;
+    }
+
+    // Prefer studio AI male narration MP3 (cached offline or streamed!)
+    const localOffline = hasNative() && window.AndroidBridge.hasOfflineVoice && window.AndroidBridge.hasOfflineVoice(mod.id);
+    const src = localOffline ? `https://appassets.androidplatform.net/voices/${mod.id}.mp3` : (mod.aiAudioUrl || '');
+    if (src) {
+      audio.src = src;
+      audio.playbackRate = ttsRate;
+      audio.classList.remove('hidden');
+      audio.play().then(() => {
+        confPlayingAI = true;
+        btn.textContent = 'Pause AI Voice';
+      }).catch(() => {
+        fallbackSpeakConf(mod, btn);
+      });
+      if (!localOffline && hasNative() && window.AndroidBridge.downloadConfessionVoice && mod.aiAudioUrl) {
+        window.AndroidBridge.downloadConfessionVoice(mod.id, mod.aiAudioUrl);
+      }
+      return;
+    }
+    fallbackSpeakConf(mod, btn);
+  }
+
+  function fallbackSpeakConf(mod, btn) {
+    const text = `${mod.title}. ${splitIntoLines(mod).join(' ')}`;
+    if (hasNative()) {
+      confPlayingAI = true;
+      btn.textContent = 'Stop Voice';
+      window.AndroidBridge.speakText(text, ttsRate);
+    } else if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = ttsRate;
+      u.onend = () => { confPlayingAI = false; btn.textContent = 'Play AI Voice'; };
+      window.speechSynthesis.cancel();
+      confPlayingAI = true;
+      btn.textContent = 'Stop Voice';
+      window.speechSynthesis.speak(u);
+    }
+  }
+
+  function renderReadingPlan() {
+    if (!readingPlan || !Array.isArray(readingPlan.days)) return;
+    el('planTitle').textContent = readingPlan.planName || 'CHURCH BIBLE READING PLAN';
+    const todayKey = ScheduleEngine.getWATNow().dateKey;
+    const entry = readingPlan.days.find((d) => d.date === todayKey) || readingPlan.days[0];
+    el('planNote').textContent = entry.focusNote || readingPlan.note || '';
+    const box = el('planPassages');
+    box.innerHTML = '';
+    (entry.passages || []).forEach((p) => {
+      const b = document.createElement('button');
+      b.className = 'pill pill-gold';
+      b.textContent = p;
+      b.addEventListener('click', () => jumpToRef(p));
+      box.appendChild(b);
+    });
   }
 
   function renderConfPills() {
@@ -542,6 +486,9 @@ const BibleUI = (() => {
       b.textContent = m.title;
       b.addEventListener('click', () => {
         curModId = m.id;
+        confPlayingAI = false;
+        el('btnListenConfModule').textContent = 'Play AI Voice';
+        el('confAiAudio').pause();
         renderConfPills();
         renderConfModule();
       });
@@ -557,13 +504,9 @@ const BibleUI = (() => {
       ? `<div class="pill-row">${mod.scriptures.map((s) => `<button class="pill pill-gold" data-ref="${s}">${s}</button>`).join('')}</div>`
       : '';
     const paras = mod.paragraphs.map((p) => `<p>${p}</p>`).join('');
-    const buls = mod.bullets && mod.bullets.length
-      ? `<ul>${mod.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>`
-      : '';
+    const buls = mod.bullets && mod.bullets.length ? `<ul>${mod.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>` : '';
     card.innerHTML = `<div class="eyebrow">${mod.title}</div>${scHtml}<div class="mt-2">${paras}${buls}</div>`;
-    card.querySelectorAll('[data-ref]').forEach((btn) => {
-      btn.addEventListener('click', () => jumpToRef(btn.dataset.ref));
-    });
+    card.querySelectorAll('[data-ref]').forEach((btn) => btn.addEventListener('click', () => jumpToRef(btn.dataset.ref)));
   }
 
   function getTodayModules() {
@@ -577,7 +520,7 @@ const BibleUI = (() => {
     if (!conf) return;
     const today = ScheduleEngine.getToday();
     const mods = getTodayModules();
-    el('confModalTitle').textContent = `${today ? today.day.label : 'Today'}: Speak Aloud`;
+    el('confModalTitle').textContent = `${today ? today.day.label : 'Today'}: Male Confessions`;
     el('confModalBody').innerHTML = mods.map((m) =>
       `<div class="mb-2"><div class="eyebrow">${m.title}</div><div class="mt-1">${m.paragraphs.map((p) => `<p>${p}</p>`).join('')}</div></div>`
     ).join('<hr style="border-color:var(--border);margin:14px 0;">');
@@ -588,69 +531,35 @@ const BibleUI = (() => {
     highlights = await AppDB.getKV('bibleHighlights', {});
     ttsRate = await AppDB.getKV('ttsRate', 1.0);
     coachManualMode = await AppDB.getKV('coachManualMode', false);
-    yvVersion = await AppDB.getKV('yvVersion', '116');
-    preferYouVersion = await AppDB.getKV('preferYouVersion', false);
 
-    const resp = await fetch('./data/confessions.json');
-    conf = await resp.json();
+    // Load live-cached confessions or bundled fallback
+    if (hasNative() && window.AndroidBridge.getCachedConfessionsJson) {
+      try {
+        const cRaw = window.AndroidBridge.getCachedConfessionsJson();
+        if (cRaw && cRaw.length > 50) conf = JSON.parse(cRaw);
+      } catch (_) {}
+    }
+    if (!conf) conf = await (await fetch('./data/confessions.json')).json();
+
+    // Load live-cached Church Reading Plan or bundled fallback
+    if (hasNative() && window.AndroidBridge.getCachedReadingPlanJson) {
+      try {
+        const pRaw = window.AndroidBridge.getCachedReadingPlanJson();
+        if (pRaw && pRaw.length > 30) readingPlan = JSON.parse(pRaw);
+      } catch (_) {}
+    }
+    if (!readingPlan) {
+      try { readingPlan = await (await fetch('./data/reading_plan.json')).json(); } catch (_) {}
+    }
+
     renderConfPills();
     renderConfModule();
+    renderReadingPlan();
     renderAllSpeedPills();
 
-    el('yvVersion').value = yvVersion;
-    el('yvVersion').addEventListener('change', async (e) => {
-      yvVersion = e.target.value;
-      await AppDB.setKV('yvVersion', yvVersion);
-    });
-    el('chkPreferYouVersion').checked = preferYouVersion;
-    el('chkPreferYouVersion').addEventListener('change', async (e) => {
-      preferYouVersion = e.target.checked;
-      await AppDB.setKV('preferYouVersion', preferYouVersion);
-    });
-    el('btnOpenYouVersion').addEventListener('click', () => {
-      const bookName = kjv ? kjv[curBookIdx].name : 'Joshua';
-      openInYouVersion(buildYouVersionUrl(bookName, curChapIdx + 1));
-    });
-
-    // Voice picker wiring
-    ['btnOpenVoicePickerBible', 'btnOpenVoicePickerConf', 'btnOpenVoicePickerSet'].forEach((id) => {
-      el(id)?.addEventListener('click', openVoicePicker);
-    });
-    el('btnCloseVoice').addEventListener('click', () => el('voiceDialog').close());
-    document.querySelectorAll('#pitchPills .pill').forEach((p) => {
-      p.addEventListener('click', () => {
-        ttsPitch = parseFloat(p.dataset.pitch);
-        document.querySelectorAll('#pitchPills .pill').forEach((x) => x.classList.toggle('active', x === p));
-      });
-    });
-    el('btnSaveVoice').addEventListener('click', () => {
-      const vName = el('voiceSelect').value;
-      if (hasNative() && window.AndroidBridge.setVoice) {
-        window.AndroidBridge.setVoice(vName, ttsPitch);
-      }
-      el('voiceDialog').close();
-      AppUI.toast('Voice and pitch saved!');
-    });
-    el('btnPreviewVoice').addEventListener('click', () => {
-      const vName = el('voiceSelect').value;
-      const sample = 'This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night.';
-      if (hasNative() && window.AndroidBridge.setVoice) {
-        window.AndroidBridge.setVoice(vName, ttsPitch);
-        window.AndroidBridge.speakText(sample, ttsRate);
-      } else if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(sample);
-        u.rate = ttsRate;
-        u.pitch = ttsPitch;
-        window.speechSynthesis.speak(u);
-      }
-    });
-    el('btnInstallHdVoices').addEventListener('click', () => {
-      if (hasNative() && window.AndroidBridge.openTtsSettings) {
-        window.AndroidBridge.openTtsSettings();
-      } else {
-        AppUI.toast('Open Android Settings > Text-to-speech to install HD voices.');
-      }
+    el('confAiAudio').addEventListener('ended', () => {
+      confPlayingAI = false;
+      el('btnListenConfModule').textContent = 'Play AI Voice';
     });
 
     document.querySelectorAll('#wordSubTabs .seg-btn').forEach((b) => b.addEventListener('click', () => switchSub(b.dataset.sub)));
@@ -672,20 +581,12 @@ const BibleUI = (() => {
     });
     el('btnReadChapAudio').addEventListener('click', toggleReadAloud);
     el('bibleSearch').addEventListener('input', (e) => doSearch(e.target.value));
-    el('btnMarkWordRead').addEventListener('click', async () => {
-      const wat = ScheduleEngine.getWATNow();
-      const log = await AppDB.getLog(wat.dateKey);
-      log.wordMins = (log.wordMins || 0) + 20;
-      await AppDB.saveLog(log);
-      if (window.TrackerUI) TrackerUI.refresh();
-      AppUI.toast('Logged 20 mins of Bible reading!');
-    });
 
     el('btnStartConfCoach').addEventListener('click', () => {
       const mod = conf.modules.find((m) => m.id === curModId) || conf.modules[0];
       startCoachForModules([mod], mod.title);
     });
-    el('btnListenConfModule').addEventListener('click', toggleConfContinuous);
+    el('btnListenConfModule').addEventListener('click', toggleConfAI);
     el('btnModalStartCoach').addEventListener('click', () => {
       const today = ScheduleEngine.getToday();
       startCoachForModules(getTodayModules(), `${today ? today.day.label : 'Today'}'s Confessions`);
@@ -696,27 +597,20 @@ const BibleUI = (() => {
     el('btnCoachStop').addEventListener('click', () => stopCoach(true));
     el('btnCoachReplay').addEventListener('click', speakCurrentCoachLine);
     el('btnCoachListenAgain').addEventListener('click', () => {
-      if (!coachActive) return;
-      if (hasNative()) {
+      if (coachActive && hasNative()) {
         updateCoachUI('Your turn: Repeat aloud!', 'pill-emerald', 'Listening for your voice...');
         window.AndroidBridge.startSpeechConfirm();
       }
     });
     el('btnCoachConfirmManual').addEventListener('click', () => handleConfirmed(100, 'Confirmed manually.'));
-    el('btnCoachSkip').addEventListener('click', () => {
-      clearTimeout(coachAdvanceTimer);
-      coachIdx += 1;
-      speakCurrentCoachLine();
-    });
+    el('btnCoachSkip').addEventListener('click', () => { clearTimeout(coachAdvanceTimer); coachIdx += 1; speakCurrentCoachLine(); });
     el('chkCoachManualMode').checked = coachManualMode;
-    el('chkCoachManualMode').addEventListener('change', async (e) => {
-      coachManualMode = e.target.checked;
-      await AppDB.setKV('coachManualMode', coachManualMode);
-    });
+    el('chkCoachManualMode').addEventListener('change', async (e) => { coachManualMode = e.target.checked; await AppDB.setKV('coachManualMode', coachManualMode); });
     el('coachDialog').addEventListener('close', () => stopCoach(false));
 
     await ensureKJV();
     renderChapter();
+    startAutoBibleTimer();
   }
 
   return { init, switchSub, openTodayConfModal, jumpToRef, getRate, renderAllSpeedPills };

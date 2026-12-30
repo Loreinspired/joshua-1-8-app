@@ -16,6 +16,7 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.ToneGenerator
+import android.media.audiofx.AcousticEchoCanceler
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -28,7 +29,6 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.util.Locale
-import kotlin.math.sqrt
 
 class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
 
@@ -55,16 +55,30 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
 
     @Volatile private var running = false
     @Volatile private var lastLevel = 0
+    @Volatile private var voiceMatchedNow = false
     private var elapsedSec = 0
     private var silenceSec = 0
     private var resets = 0
+    private var nudges = 0
     private var nudged = false
     private var graceUntilMs = 0L
+
+    // Permanent SQLite session & sway telemetry
+    private var sessionId = ""
+    private var sessionDate = ""
+    private var sessionStartWat = ""
+    private var totalPrayedSec = 0
+    private var currentFocusSec = 0
+    private var longestFocusSec = 0
+    private var firstSwaySec = -1
+    private val focusSpans = mutableListOf<Int>()
+    private var checkpointCounter = 0
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var workerThread: Thread? = null
     private var micThread: Thread? = null
     private var audioRecord: AudioRecord? = null
+    private var echoCanceler: AcousticEchoCanceler? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
@@ -94,7 +108,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
                 val secs = intent.getIntExtra("seconds", 60)
                 graceUntilMs = System.currentTimeMillis() + secs * 1000L
             }
-            ACTION_STOP -> stopGuard()
+            ACTION_STOP -> stopGuard(false)
         }
         return START_NOT_STICKY
     }
@@ -108,6 +122,45 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
         useMic = intent.getBooleanExtra("useMic", useMic)
     }
 
+    private fun checkpointToDb() {
+        if (sessionId.isEmpty() || totalPrayedSec <= 0) return
+        try {
+            val allSpans = if (currentFocusSec > 0) focusSpans + currentFocusSec else focusSpans.toList()
+            val avgFocus = if (allSpans.isNotEmpty()) allSpans.average().toInt() else totalPrayedSec
+            val best = maxOf(longestFocusSec, currentFocusSec)
+            val calibrated = getSharedPreferences("joshua18_voiceprint", Context.MODE_PRIVATE)
+                .getBoolean("calibrated", false)
+            Joshua18LedgerDb.get(this).upsertPrayerSession(
+                id = sessionId,
+                date = sessionDate,
+                startWat = sessionStartWat,
+                endWat = Joshua18LedgerDb.watTime(),
+                durationSec = totalPrayedSec,
+                mode = mode,
+                longestFocusSec = best,
+                firstSwaySec = firstSwaySec,
+                avgFocusSec = avgFocus,
+                nudges = nudges,
+                resets = resets,
+                voiceMatched = calibrated,
+                focusSpans = allSpans.joinToString(",")
+            )
+        } catch (_: Exception) {}
+    }
+
+    private fun recordSway() {
+        nudges += 1
+        if (firstSwaySec < 0 && totalPrayedSec > 0) {
+            firstSwaySec = currentFocusSec.coerceAtLeast(1)
+        }
+        if (currentFocusSec > 0) {
+            focusSpans.add(currentFocusSec)
+            if (currentFocusSec > longestFocusSec) longestFocusSec = currentFocusSec
+            currentFocusSec = 0
+        }
+        checkpointToDb()
+    }
+
     private fun startGuard() {
         if (running) return
         running = true
@@ -115,8 +168,19 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
         elapsedSec = 0
         silenceSec = 0
         resets = 0
+        nudges = 0
         nudged = false
         graceUntilMs = 0L
+
+        sessionId = "pray_${System.currentTimeMillis()}"
+        sessionDate = Joshua18LedgerDb.watDate(0)
+        sessionStartWat = Joshua18LedgerDb.watTime()
+        totalPrayedSec = 0
+        currentFocusSec = 0
+        longestFocusSec = 0
+        firstSwaySec = -1
+        focusSpans.clear()
+        checkpointCounter = 0
 
         val notif = buildNotification("Prayer Guard active", "Listening on-device (00:00)")
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -161,30 +225,36 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
         micThread = Thread {
             try {
                 val rec = AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
+                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                     sampleRate,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
                     minBuf * 2
                 )
                 audioRecord = rec
+                try {
+                    if (AcousticEchoCanceler.isAvailable()) {
+                        echoCanceler = AcousticEchoCanceler.create(rec.audioSessionId)?.apply {
+                            enabled = true
+                        }
+                    }
+                } catch (_: Exception) {}
                 rec.startRecording()
                 val buf = ShortArray(minBuf)
                 while (running) {
                     val read = rec.read(buf, 0, buf.size)
                     if (read > 0) {
-                        var sum = 0.0
-                        for (i in 0 until read) {
-                            val n = buf[i] / 32768.0
-                            sum += n * n
-                        }
-                        val rms = sqrt(sum / read)
-                        lastLevel = (rms * 320.0).toInt().coerceIn(0, 100)
+                        val (matched, lvl) = VoicePrintProfile.isMyVoice(this, buf, read, sensitivity)
+                        lastLevel = lvl
+                        voiceMatchedNow = matched
                     }
                 }
             } catch (_: Exception) {
                 lastLevel = 0
+                voiceMatchedNow = false
             } finally {
+                try { echoCanceler?.release() } catch (_: Exception) {}
+                echoCanceler = null
                 try { audioRecord?.stop() } catch (_: Exception) {}
                 try { audioRecord?.release() } catch (_: Exception) {}
                 audioRecord = null
@@ -195,7 +265,6 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
     private fun stepSecond() {
         var status = "Listening..."
         var ringClass = "speaking"
-        var completed = false
 
         val now = System.currentTimeMillis()
         if (now < graceUntilMs) {
@@ -203,11 +272,14 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
             status = "Grace pause (${left}s left)"
             ringClass = ""
         } else if (useMic && audioRecord != null) {
-            val speaking = lastLevel >= sensitivity
+            val speaking = voiceMatchedNow
             if (speaking) {
                 silenceSec = 0
                 nudged = false
                 elapsedSec += 1
+                totalPrayedSec += 1
+                currentFocusSec += 1
+                if (currentFocusSec > longestFocusSec) longestFocusSec = currentFocusSec
                 status = "Hearing your voice. Keep praying."
                 ringClass = "speaking"
             } else {
@@ -215,6 +287,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
                 if (mode == "grace") {
                     if (silenceSec >= nudgeSec && !nudged) {
                         nudged = true
+                        recordSway()
                         nudge("Keep praying in the Spirit.")
                     }
                     if (silenceSec >= 30) {
@@ -222,13 +295,16 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
                         ringClass = "warning"
                     } else {
                         elapsedSec += 1
+                        totalPrayedSec += 1
                         status = "Quiet (${silenceSec}s)"
                         ringClass = if (silenceSec >= nudgeSec) "warning" else ""
                     }
                 } else {
                     elapsedSec += 1
+                    totalPrayedSec += 1
                     if (silenceSec >= nudgeSec && !nudged) {
                         nudged = true
+                        recordSway()
                         nudge("Keep praying in the Spirit.")
                     }
                     status = if (silenceSec >= nudgeSec) {
@@ -253,38 +329,56 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
                             status = "Lap reset to ${fmt(lapBase)}. Keep going."
                             speak("Current lap reset. Begin again in the Spirit.")
                         }
+                        checkpointToDb()
                         ringClass = "reset-flash"
                     }
                 }
             }
         } else {
             elapsedSec += 1
+            totalPrayedSec += 1
+            currentFocusSec += 1
+            if (currentFocusSec > longestFocusSec) longestFocusSec = currentFocusSec
             status = "Manual prayer timer running"
             ringClass = "speaking"
         }
 
+        // Permanent auto-checkpoint every 10 seconds so ZERO prayer time is ever lost!
+        checkpointCounter += 1
+        if (checkpointCounter >= 10) {
+            checkpointCounter = 0
+            checkpointToDb()
+        }
+
         if (elapsedSec >= TARGET_SEC) {
-            completed = true
             vibrate(longArrayOf(0, 250, 120, 250, 120, 500))
             beep()
             speak("One full hour of prayer completed. Well done.")
-            status = "60-minute goal completed!"
-            broadcastState(status, ringClass, true)
-            stopGuard()
+            broadcastState("60-minute goal completed!", ringClass, true)
+            stopGuard(true)
             return
         }
 
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIF_ID, buildNotification("Prayer Guard: ${fmt(elapsedSec)} / 60:00", status))
-        broadcastState(status, ringClass, completed)
+        broadcastState(status, ringClass, false)
     }
 
     private fun broadcastState(status: String, ringClass: String, completed: Boolean) {
+        val calibrated = getSharedPreferences("joshua18_voiceprint", Context.MODE_PRIVATE)
+            .getBoolean("calibrated", false)
         val json = JSONObject().apply {
             put("running", running)
             put("elapsedSec", elapsedSec)
+            put("totalPrayedSec", totalPrayedSec)
             put("level", lastLevel)
             put("resets", resets)
+            put("nudges", nudges)
+            put("currentFocusSec", currentFocusSec)
+            put("longestFocusSec", longestFocusSec)
+            put("firstSwaySec", firstSwaySec)
+            put("voiceMatched", voiceMatchedNow)
+            put("calibrated", calibrated)
             put("status", status)
             put("ringClass", ringClass)
             put("completed", completed)
@@ -366,7 +460,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
             .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
             .addAction(0, "Pause 60s", pauseIntent)
-            .addAction(0, "Stop", stopIntent)
+            .addAction(0, "Save & Stop", stopIntent)
             .build()
     }
 
@@ -377,16 +471,19 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
                 "Prayer Guard",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Live screen-off praying in tongues timer and silence nudge"
+                description = "Live screen-off praying in tongues timer and voiceprint nudge"
             }
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(ch)
         }
     }
 
-    private fun stopGuard() {
+    private fun stopGuard(completed: Boolean) {
+        if (!running && !isRunning) return
         running = false
         isRunning = false
+        checkpointToDb()
+        CloudLedgerSync.syncAsync(this)
         workerThread?.interrupt()
         workerThread = null
         micThread?.interrupt()
@@ -395,7 +492,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         } catch (_: Exception) {}
         wakeLock = null
-        broadcastState("Ready to begin", "", false)
+        broadcastState(if (completed) "60-minute goal saved!" else "Session saved to Ledger.", "", completed)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -403,6 +500,7 @@ class PrayerGuardService : Service(), TextToSpeech.OnInitListener {
     override fun onDestroy() {
         running = false
         isRunning = false
+        checkpointToDb()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()

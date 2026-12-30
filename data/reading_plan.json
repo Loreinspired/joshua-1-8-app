@@ -1,0 +1,19 @@
+{
+  "planName": "Joshua 1:8 Foundation Plan (Ready for NRCC 2027 Plan)",
+  "updatedAt": "2026-12-30",
+  "note": "Every chapter opens directly inside this app. When your church releases its 2027 Bible reading plan, send it and this file updates automatically.",
+  "days": [
+    { "date": "2026-12-30", "passages": ["Joshua 1", "Psalms 1"], "focusNote": "Meditate day and night; plant deep roots." },
+    { "date": "2026-12-31", "passages": ["Joshua 2", "Psalms 23"], "focusNote": "Enter 2027 with calm discernment and covenant confidence." },
+    { "date": "2027-01-01", "passages": ["Genesis 1", "John 1", "Psalms 19"], "focusNote": "In the beginning was the Word." },
+    { "date": "2027-01-02", "passages": ["Joshua 3", "Proverbs 1"], "focusNote": "Wisdom and clarity before stepping into new waters." },
+    { "date": "2027-01-03", "passages": ["Joshua 4", "Psalms 103"], "focusNote": "Remember and recount God's faithfulness." },
+    { "date": "2027-01-04", "passages": ["Matthew 5", "Proverbs 2"], "focusNote": "Integrity and quiet strength." },
+    { "date": "2027-01-05", "passages": ["Matthew 6", "Proverbs 3"], "focusNote": "Seek first the Kingdom; trust with all your heart." },
+    { "date": "2027-01-06", "passages": ["Matthew 7", "Proverbs 4"], "focusNote": "Build on rock and guard your heart." },
+    { "date": "2027-01-07", "passages": ["Ephesians 1", "Psalms 91"], "focusNote": "Eyes of understanding flooded with light." },
+    { "date": "2027-01-08", "passages": ["Ephesians 2", "Psalms 119"], "focusNote": "Workmanship created for good works." },
+    { "date": "2027-01-09", "passages": ["Ephesians 3", "Proverbs 8"], "focusNote": "Rooted and grounded in love." },
+    { "date": "2027-01-10", "passages": ["Ephesians 4", "Psalms 16"], "focusNote": "Walk worthy of your calling." }
+  ]
+}

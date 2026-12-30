@@ -1,274 +1,148 @@
-/* Visual Reality Scorecard, 14-Day Heatmap, Nightly Check-In, Calendar Check & Backup */
+/* Permanent SQLite Ledger, Weekly Direction Report, Carryover & Google Sheets Sync */
 const TrackerUI = (() => {
-  let selectedRating = 'on_budget';
-
+  const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1BVOI41I9E_uVCZlKPdHsRUbbkBe5NJIs-HpZlvsS070/edit';
+  const hasNative = () => !!(window.AndroidBridge && window.AndroidBridge.isNative() && window.AndroidBridge.getLedgerDashboardJson);
   function el(id) { return document.getElementById(id); }
 
-  function lastNDates(n) {
-    const out = [];
-    const nowWat = new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Lagos' }));
-    for (let i = n - 1; i >= 0; i--) {
-      const d = new Date(nowWat.getTime() - i * 86400000);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const isWeekday = d.getDay() !== 0 && d.getDay() !== 6;
-      out.push({ key: `${y}-${m}-${day}`, dayNum: d.getDate(), isWeekday });
-    }
-    return out;
+  function fmtSec(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    if (s <= 0) return '--';
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m > 0 ? `${m}m ${r}s` : `${r}s`;
   }
 
-  function scoreDay(log, isWeekday) {
-    let earned = 0;
-    const planned = isWeekday ? 230 : 180; // 60 tongues + 60 word + 60 craft + (50 gym on weekdays)
-    earned += Math.min(60, log.tonguesMins || 0);
-    earned += Math.min(60, log.wordMins || 0);
-    earned += log.craftDone ? 60 : 0;
-    if (isWeekday) earned += log.gymDone ? 50 : 0;
-    const pct = Math.round((earned / planned) * 100);
-    return { earned, planned, pct };
-  }
-
-  function levelClass(pct, hasActivity) {
-    if (!hasActivity && pct === 0) return '';
-    if (pct >= 80) return 'lvl-high';
-    if (pct >= 50) return 'lvl-mid';
-    return 'lvl-low';
-  }
-
-  function barRow(label, actual, target, unit) {
+  function barRow(label, actual, target) {
     const pct = Math.min(100, Math.round((actual / target) * 100));
-    const color = pct >= 85 ? 'var(--emerald)' : (pct >= 50 ? 'var(--gold)' : 'var(--danger)');
+    const color = pct >= 80 ? 'var(--emerald)' : (pct >= 45 ? 'var(--gold)' : 'var(--danger)');
     return `
       <div class="budget-row">
-        <div class="budget-head"><span>${label}</span><span>${actual}${unit} / ${target}${unit} (${pct}%)</span></div>
+        <div class="budget-head"><span>${label}</span><span>${actual}m / ${target}m (${pct}%)</span></div>
         <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${color};"></div></div>
       </div>
     `;
   }
 
-  function renderHeatmap(container, days14, logs14) {
-    if (!container) return;
-    container.innerHTML = days14.map((d, idx) => {
-      const l = logs14[idx];
-      const sc = scoreDay(l, d.isWeekday);
-      const active = sc.earned > 0 || (l.sleepHrs || 0) > 0 || !!l.realityStatus;
-      const cls = levelClass(sc.pct, active);
-      return `<div class="heat-cell ${cls}" title="${d.key}: ${sc.pct}% (${sc.earned}/${sc.planned}m)">${d.dayNum}</div>`;
-    }).join('');
+  function heatClass(pct, total) {
+    if (total === 0) return '';
+    if (pct >= 80) return 'lvl-high';
+    if (pct >= 45) return 'lvl-mid';
+    return 'lvl-low';
   }
 
-  function renderTomorrowPreview() {
-    const box = el('tomorrowPreview');
-    if (!box || !window.ScheduleEngine || !ScheduleEngine.getTomorrow) return;
-    const tm = ScheduleEngine.getTomorrow();
-    if (!tm) return;
-    const hrs = (tm.plannedMins / 60).toFixed(1);
-    const lines = tm.blocks.map((b) => `<div style="margin-top:4px;"><strong>${ScheduleEngine.formatTime(b.start)}</strong>: ${b.title}</div>`).join('');
-    box.innerHTML = `
-      <div><strong>${tm.day.label}</strong> (${tm.dateKey}) | Core budget: <strong>${hrs} hrs</strong> | Lights out: <strong>${ScheduleEngine.formatTime(tm.day.lightsOut)}</strong></div>
-      <div class="mt-1">${lines}</div>
-      <div class="dim mt-1">Tap below to check tomorrow's court dates, Clearwater matters, and external invites before bed.</div>
-    `;
+  async function loadDashboard() {
+    if (hasNative()) {
+      try {
+        return JSON.parse(window.AndroidBridge.getLedgerDashboardJson());
+      } catch (_) {}
+    }
+    // Lightweight browser fallback
+    const today = ScheduleEngine.getWATNow().dateKey;
+    const log = await AppDB.getLog(today);
+    const tm = log.tonguesMins || 0;
+    const wm = log.wordMins || 0;
+    const cm = log.craftDone ? 45 : 0;
+    return {
+      today: { date: today, tonguesMins: tm, wordMins: wm, craftMins: cm, longestFocusSec: 0, firstSwaySec: -1, nudges: 0, resets: 0 },
+      carryover: { tongues: 0, word: 0, craft: 0, summary: '' },
+      week: { tonguesMin: tm, wordMin: wm, craftMin: cm, totalMin: tm + wm + cm, targetMin: 1155, pct: Math.round(((tm + wm + cm) / 1155) * 100), avgFirstSwaySec: 0, bestFocusSec: 0, totalNudges: 0, directionStatus: 'Browser Preview', directionNote: 'Install the Android APK for permanent SQLite logging and voiceprint sway telemetry.' },
+      heatmap14: [],
+      recentSessions: [],
+      unsyncedCount: 0
+    };
   }
 
   async function refresh() {
-    const days14 = lastNDates(14);
-    const logs14 = await Promise.all(days14.map((d) => AppDB.getLog(d.key)));
-    const days7 = days14.slice(7);
-    const logs7 = logs14.slice(7);
+    const d = await loadDashboard();
+    if (!d) return;
 
-    const tonguesDays = logs7.filter((l) => (l.tonguesMins || 0) >= 45).length;
-    const wordDays = logs7.filter((l) => (l.wordMins || 0) >= 30).length;
-    const gymDays = logs7.filter((l) => l.gymDone).length;
-    const craftDays = logs7.filter((l) => l.craftDone).length;
-
-    const sleepLogs7 = logs7.filter((l) => (l.sleepHrs || 0) > 0);
-    const avgSleep = sleepLogs7.length
-      ? (sleepLogs7.reduce((a, b) => a + b.sleepHrs, 0) / sleepLogs7.length).toFixed(1)
-      : '0.0';
-
-    let planned7 = 0;
-    let actual7 = 0;
-    days7.forEach((d, idx) => {
-      const sc = scoreDay(logs7[idx], d.isWeekday);
-      planned7 += sc.planned;
-      actual7 += sc.earned;
-    });
-    const realism7 = planned7 > 0 ? Math.round((actual7 / planned7) * 100) : 0;
-
-    const todayMeta = days14[days14.length - 1];
-    const todayLog = logs14[logs14.length - 1];
-    const todayScore = scoreDay(todayLog, todayMeta.isWeekday);
-
+    // 1. Today tab auto-tracked bars
+    const t = d.today;
+    const todayPct = Math.min(100, Math.round(((Math.min(60, t.tonguesMins) + Math.min(60, t.wordMins) + Math.min(45, t.craftMins)) / 165) * 100));
     const badge = el('todayRealismBadge');
     if (badge) {
-      badge.textContent = `${todayScore.pct}% today`;
-      badge.className = 'pill ' + (todayScore.pct >= 80 ? 'pill-emerald' : (todayScore.pct >= 50 ? 'pill-gold' : 'pill-danger'));
+      badge.textContent = `${todayPct}% today`;
+      badge.className = 'pill ' + (todayPct >= 80 ? 'pill-emerald' : (todayPct >= 45 ? 'pill-gold' : 'pill-danger'));
     }
-
-    const grid = el('nowStreaks');
-    if (grid) {
-      grid.innerHTML = `
-        <div class="streak-box"><div class="streak-val">${tonguesDays}/7</div><div class="streak-lbl">Tongues</div></div>
-        <div class="streak-box"><div class="streak-val">${wordDays}/7</div><div class="streak-lbl">Word</div></div>
-        <div class="streak-box"><div class="streak-val">${gymDays}/5</div><div class="streak-lbl">Gym</div></div>
-        <div class="streak-box"><div class="streak-val">${craftDays}/7</div><div class="streak-lbl">Craft</div></div>
-      `;
-    }
-
-    const barsBox = el('todayBudgetBars');
-    if (barsBox) {
-      barsBox.innerHTML = [
-        barRow('Hour 1: Tongues', todayLog.tonguesMins || 0, 60, 'm'),
-        barRow('Hour 2: Word & NRCC', todayLog.wordMins || 0, 60, 'm'),
-        todayMeta.isWeekday ? barRow('Weekday Gym', todayLog.gymDone ? 50 : 0, 50, 'm') : '',
-        barRow('Personal Mastery Craft', todayLog.craftDone ? 60 : 0, 60, 'm'),
-        barRow('Sleep Protection', todayLog.sleepHrs || 0, 7, 'h')
+    const barsEl = el('todayAutoBars');
+    if (barsEl) {
+      barsEl.innerHTML = [
+        barRow('Hour 1: Tongues', t.tonguesMins, 60),
+        barRow('Hour 2: Word & NRCC', t.wordMins, 60),
+        barRow('Craft Reading', t.craftMins, 45)
       ].join('');
     }
 
-    renderHeatmap(el('nowHeatmap'), days14, logs14);
-    renderHeatmap(el('modalHeatmap'), days14, logs14);
-
-    const sleepLbl = el('todaySleepLabel');
-    if (sleepLbl) {
-      sleepLbl.textContent = todayLog.sleepHrs ? `Slept: ${todayLog.sleepHrs} hrs` : 'Target: 6.75 to 7.5 hrs';
-    }
-
-    const verdictBox = el('realityVerdictBox');
-    if (verdictBox) {
-      let verdict = 'On track: keep protecting your sleep and morning watch.';
-      if (actual7 === 0) verdict = 'Day 1 baseline: log your blocks today to start measuring reality vs plans.';
-      else if (realism7 >= 80) verdict = 'Realistic & faithful: your daily time budget matches your lived execution.';
-      else if (realism7 >= 55) verdict = 'Slightly stretched: protect the Joshua 1:8 floor first and trim extra evening tasks.';
-      else verdict = 'Overloaded budget: scale back non-core commitments so you finish well rather than chasing wishes.';
-
-      verdictBox.innerHTML = `
-        <div class="eyebrow" style="font-size:10px;">7-DAY TIME-BUDGET REALITY</div>
-        <div style="font-size:16px;font-weight:700;margin-top:4px;">${(actual7 / 60).toFixed(1)}h actual / ${(planned7 / 60).toFixed(1)}h budgeted (${realism7}%)</div>
-        <div class="muted mt-1">${verdict}</div>
-      `;
-    }
-
-    const statsBox = el('progressStats');
-    if (statsBox) {
-      statsBox.innerHTML = `
-        <div class="streak-grid">
-          <div class="streak-box"><div class="streak-val">${tonguesDays}/7</div><div class="streak-lbl">Tongues</div></div>
-          <div class="streak-box"><div class="streak-val">${wordDays}/7</div><div class="streak-lbl">Word</div></div>
-          <div class="streak-box"><div class="streak-val">${gymDays}/5</div><div class="streak-lbl">Gym</div></div>
-          <div class="streak-box"><div class="streak-val">${avgSleep}h</div><div class="streak-lbl">Avg Sleep</div></div>
-        </div>
-        <p class="muted mt-2">Today: ${todayLog.tonguesMins || 0}m tongues (${todayLog.tonguesResets || 0} resets) | ${todayLog.wordMins || 0}m Word/NRCC | Craft: ${todayLog.craftDone ? 'Done' : 'Pending'}</p>
-      `;
-    }
-
-    // Sync nightly check-in inputs with today's saved entry
-    if (todayLog.sleepHrs) el('sleepInput').value = String(todayLog.sleepHrs);
-    if (todayLog.realityNote) el('realityNoteInput').value = todayLog.realityNote;
-    if (todayLog.realityStatus) {
-      selectedRating = todayLog.realityStatus;
-      document.querySelectorAll('#realityRatingPills .pill').forEach((p) => {
-        p.classList.toggle('active', p.dataset.rating === selectedRating);
-      });
-    }
-
-    // Recent check-ins
-    const historyEl = el('realityHistoryList');
-    if (historyEl) {
-      const recent = logs14
-        .filter((l) => l.realityStatus || l.realityNote)
-        .slice(-5)
-        .reverse();
-      if (!recent.length) {
-        historyEl.innerHTML = '<div class="dim">No nightly reality check-ins saved yet. Start tonight before bed.</div>';
+    const coBox = el('carryoverBox');
+    if (coBox) {
+      if (d.carryover && d.carryover.summary) {
+        coBox.classList.remove('hidden');
+        coBox.innerHTML = `<div class="eyebrow" style="font-size:10px;">CARRYOVER PRIORITY</div><div class="muted mt-1">${d.carryover.summary}. Prioritised ahead of optional tasks today.</div>`;
       } else {
-        const labelMap = { on_budget: 'On Budget', stretched: 'Stretched', overloaded: 'Overloaded' };
-        historyEl.innerHTML = recent.map((l) => `
+        coBox.classList.add('hidden');
+      }
+    }
+
+    // 2. Ledger tab weekly direction
+    const w = d.week;
+    if (el('ledgerDirTitle')) el('ledgerDirTitle').textContent = `${w.directionStatus} (${w.pct}%)`;
+    if (el('ledgerDirNote')) el('ledgerDirNote').textContent = w.directionNote;
+    if (el('ledgerWeekGrid')) {
+      el('ledgerWeekGrid').innerHTML = `
+        <div class="streak-box"><div class="streak-val">${(w.tonguesMin / 60).toFixed(1)}h</div><div class="streak-lbl">Tongues</div></div>
+        <div class="streak-box"><div class="streak-val">${(w.wordMin / 60).toFixed(1)}h</div><div class="streak-lbl">Word</div></div>
+        <div class="streak-box"><div class="streak-val">${(w.craftMin / 60).toFixed(1)}h</div><div class="streak-lbl">Craft</div></div>
+        <div class="streak-box"><div class="streak-val">${fmtSec(w.avgFirstSwaySec)}</div><div class="streak-lbl">Avg Sway</div></div>
+      `;
+    }
+
+    // 3. 14-day heatmap
+    const hm = el('ledgerHeatmap');
+    if (hm) {
+      hm.innerHTML = (d.heatmap14 || []).map((day) => {
+        const cls = heatClass(day.pct, day.totalMins);
+        return `<div class="heat-cell ${cls}" title="${day.date}: ${day.totalMins}m (${day.pct}%)">${day.dayNum}</div>`;
+      }).join('');
+    }
+
+    // 4. Recent prayer sessions with sway analytics
+    const sList = el('ledgerSessionsList');
+    if (sList) {
+      const rows = d.recentSessions || [];
+      if (!rows.length) {
+        sList.innerHTML = '<p class="muted">No recorded prayer sessions yet. Start Praying and every 10 seconds will save permanently here.</p>';
+      } else {
+        sList.innerHTML = rows.map((r) => `
           <div class="reality-log-item">
-            <strong>${l.date}</strong> <span class="pill pill-gold" style="padding:2px 8px;font-size:10px;">${labelMap[l.realityStatus] || 'Checked'}</span>
-            ${l.realityNote ? `<div class="muted mt-1">${l.realityNote}</div>` : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${r.date} | ${r.startWat}-${r.endWat}</strong>
+              <span class="pill ${r.synced ? 'pill-emerald' : 'pill-gold'}" style="padding:2px 8px;font-size:10px;">${(r.durationSec / 60).toFixed(1)}m</span>
+            </div>
+            <div class="dim mt-1">First sway: ${fmtSec(r.firstSwaySec)} | Best focus: ${fmtSec(r.longestFocusSec)} | Nudges: ${r.nudges} | Resets: ${r.resets}</div>
           </div>
         `).join('');
       }
     }
 
-    renderTomorrowPreview();
+    // 5. Sync badge
+    const syncBadge = el('ledgerSyncBadge');
+    if (syncBadge) {
+      syncBadge.textContent = d.unsyncedCount > 0 ? `${d.unsyncedCount} Pending` : 'All Synced';
+      syncBadge.className = 'pill ' + (d.unsyncedCount > 0 ? 'pill-gold' : 'pill-emerald');
+    }
   }
 
-  function openRealityReview() {
+  window.onLedgerSyncResult = (ok, msg) => {
+    const msgEl = el('ledgerSyncMsg');
+    if (msgEl) msgEl.textContent = msg;
+    AppUI.toast(ok ? 'Synced to Google Sheets!' : msg);
     refresh();
-    el('progressDialog').showModal();
-  }
+  };
 
   async function init() {
-    el('btnProgress').addEventListener('click', openRealityReview);
-    el('btnCloseProgress').addEventListener('click', () => el('progressDialog').close());
-    el('btnLogSleep').addEventListener('click', openRealityReview);
-    const openRevBtn = el('btnOpenRealityReview');
-    if (openRevBtn) openRevBtn.addEventListener('click', openRealityReview);
-
-    document.querySelectorAll('#realityRatingPills .pill').forEach((p) => {
-      p.addEventListener('click', () => {
-        selectedRating = p.dataset.rating;
-        document.querySelectorAll('#realityRatingPills .pill').forEach((x) => {
-          x.classList.toggle('active', x === p);
-        });
-      });
-    });
-
-    el('btnSaveSleep').addEventListener('click', async () => {
-      const hrs = parseFloat(el('sleepInput').value) || 0;
-      const wat = ScheduleEngine.getWATNow();
-      const log = await AppDB.getLog(wat.dateKey);
-      log.sleepHrs = hrs;
-      await AppDB.saveLog(log);
-      refresh();
-      AppUI.toast(`Logged ${hrs} hrs of sleep.`);
-    });
-
-    const saveRevBtn = el('btnSaveRealityCheck');
-    if (saveRevBtn) {
-      saveRevBtn.addEventListener('click', async () => {
-        const wat = ScheduleEngine.getWATNow();
-        const log = await AppDB.getLog(wat.dateKey);
-        log.realityStatus = selectedRating;
-        log.realityNote = el('realityNoteInput').value.trim();
-        const hrs = parseFloat(el('sleepInput').value);
-        if (hrs > 0) log.sleepHrs = hrs;
-        await AppDB.saveLog(log);
-        refresh();
-        AppUI.toast('Nightly Reality Check-In saved!');
-      });
-    }
-
-    const gcalBtn = el('btnOpenGCal');
-    if (gcalBtn) {
-      gcalBtn.addEventListener('click', () => {
-        if (window.AndroidBridge && window.AndroidBridge.openGoogleCalendar) {
-          window.AndroidBridge.openGoogleCalendar();
-        } else {
-          window.open('https://calendar.google.com', '_blank', 'noopener');
-        }
-      });
-    }
-
-    el('btnEnableNotif').addEventListener('click', async () => {
-      if (window.AndroidBridge && window.AndroidBridge.isNative()) {
-        window.AndroidBridge.scheduleAlarms();
-        AppUI.toast('Native weekly WAT alarms refreshed!');
-        return;
-      }
-      if (!('Notification' in window)) return AppUI.toast('Notifications not supported on this browser.');
-      const perm = await Notification.requestPermission();
-      AppUI.toast(perm === 'granted' ? 'Block notifications enabled!' : 'Notifications declined.');
-    });
-
-    if (window.AndroidBridge && window.AndroidBridge.isNative()) {
+    if (hasNative()) {
       const batBtn = el('btnAndroidBattery');
       const alarmBtn = el('btnAndroidAlarms');
-      const setSyncBtn = el('btnSettingsSyncNow');
       if (batBtn) {
         batBtn.classList.remove('hidden');
         batBtn.addEventListener('click', () => window.AndroidBridge.openAppSettings());
@@ -277,16 +151,51 @@ const TrackerUI = (() => {
         alarmBtn.classList.remove('hidden');
         alarmBtn.addEventListener('click', () => window.AndroidBridge.openExactAlarmSettings());
       }
-      if (setSyncBtn) {
-        setSyncBtn.classList.remove('hidden');
-        setSyncBtn.addEventListener('click', () => {
-          window.AndroidBridge.syncSermonsNow();
-          AppUI.toast('Syncing NRCC sermons in background...');
-        });
+      if (window.AndroidBridge.getSheetsSyncUrl) {
+        el('sheetsUrlInput').value = window.AndroidBridge.getSheetsSyncUrl() || '';
       }
     }
 
-    el('btnExportBackup').addEventListener('click', async () => {
+    el('btnSaveSheetsUrl')?.addEventListener('click', () => {
+      const url = el('sheetsUrlInput').value.trim();
+      if (hasNative()) {
+        window.AndroidBridge.setSheetsSyncUrl(url);
+        window.AndroidBridge.syncLedgerToSheetsNow();
+      } else {
+        AppUI.toast('Install the Android APK for automatic Google Sheets sync.');
+      }
+    });
+
+    el('btnOpenGoogleSheet')?.addEventListener('click', () => {
+      const link = (hasNative() && window.AndroidBridge.getGoogleSheetLink) ? window.AndroidBridge.getGoogleSheetLink() : DEFAULT_SHEET_URL;
+      window.open(link, '_blank', 'noopener');
+    });
+
+    el('btnExportCsv')?.addEventListener('click', () => {
+      const csv = hasNative() ? window.AndroidBridge.exportLedgerCsv() : 'Type,Date,Minutes\n';
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `joshua18-ledger-${ScheduleEngine.getWATNow().dateKey}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      AppUI.toast('Ledger CSV exported.');
+    });
+
+    el('btnEnableNotif')?.addEventListener('click', async () => {
+      if (hasNative()) {
+        window.AndroidBridge.scheduleAlarms();
+        AppUI.toast('Weekly alarms & smart catch-up nudges refreshed!');
+        return;
+      }
+      if ('Notification' in window) {
+        const perm = await Notification.requestPermission();
+        AppUI.toast(perm === 'granted' ? 'Notifications enabled.' : 'Notifications declined.');
+      }
+    });
+
+    el('btnExportBackup')?.addEventListener('click', async () => {
       const payload = await AppDB.exportJSON();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -298,21 +207,20 @@ const TrackerUI = (() => {
       AppUI.toast('Backup exported.');
     });
 
-    el('importBackupInput').addEventListener('change', async (e) => {
+    el('importBackupInput')?.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
       try {
-        const text = await file.text();
-        await AppDB.importJSON(JSON.parse(text));
+        await AppDB.importJSON(JSON.parse(await file.text()));
         refresh();
-        AppUI.toast('Backup restored successfully!');
-      } catch (err) {
-        AppUI.toast('Could not restore backup file.');
+        AppUI.toast('Backup restored!');
+      } catch (_) {
+        AppUI.toast('Could not restore backup.');
       }
     });
 
     await refresh();
   }
 
-  return { init, refresh, openRealityReview };
+  return { init, refresh, openRealityReview: () => AppUI.switchTab('ledger') };
 })();

@@ -50,6 +50,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var speechRecognizer: SpeechRecognizer? = null
     private lateinit var sermonsDir: File
+    private lateinit var voicesDir: File
+    private lateinit var booksDir: File
     private var webPageLoaded = false
     private var pendingOpenView: String? = null
     private var pendingSharedJs: String? = null
@@ -109,6 +111,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         prefs = getSharedPreferences("joshua18_tts_prefs", Context.MODE_PRIVATE)
         sermonsDir = File(filesDir, "sermons").apply { mkdirs() }
+        voicesDir = File(filesDir, "voices").apply { mkdirs() }
+        booksDir = File(filesDir, "books").apply { mkdirs() }
         tts = TextToSpeech(this, this)
         requestRuntimePermissions()
         AlarmScheduler.scheduleAll(this)
@@ -117,6 +121,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler("/sermons/", WebViewAssetLoader.InternalStoragePathHandler(this, sermonsDir))
+            .addPathHandler("/voices/", WebViewAssetLoader.InternalStoragePathHandler(this, voicesDir))
+            .addPathHandler("/books/", WebViewAssetLoader.InternalStoragePathHandler(this, booksDir))
             .build()
 
         webView = WebView(this)
@@ -244,7 +250,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             pendingOpenView = openView
             if (webPageLoaded) flushPendingIntentActions()
         }
-        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("audio/") == true) {
+        if (intent.action == Intent.ACTION_SEND) {
+            val mime = intent.type ?: ""
             @Suppress("DEPRECATION")
             val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -252,9 +259,60 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 intent.getParcelableExtra(Intent.EXTRA_STREAM)
             }
             if (uri != null) {
-                importSharedAudio(uri)
+                if (mime.startsWith("audio/")) {
+                    importSharedAudio(uri)
+                } else if (mime == "application/pdf" || mime.startsWith("text/") || mime == "application/epub+zip") {
+                    importSharedBook(uri, mime)
+                }
             }
         }
+    }
+
+    private fun importSharedBook(uri: Uri, mime: String) {
+        Thread {
+            try {
+                var displayName = if (mime == "application/pdf") "Shared Book.pdf" else "Shared Book.txt"
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) {
+                            val name = c.getString(idx)
+                            if (!name.isNullOrBlank()) displayName = name
+                        }
+                    }
+                }
+                val ext = when {
+                    mime == "application/pdf" || displayName.lowercase(Locale.US).endsWith(".pdf") -> ".pdf"
+                    displayName.lowercase(Locale.US).endsWith(".md") -> ".md"
+                    else -> ".txt"
+                }
+                val bookId = "book_${System.currentTimeMillis()}"
+                val outFile = File(booksDir, "$bookId$ext")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output, 16 * 1024)
+                    }
+                }
+                if (outFile.exists() && outFile.length() > 100L) {
+                    val metaFile = File(booksDir, "$bookId.meta.json")
+                    metaFile.writeText(JSONObject().apply {
+                        put("id", bookId)
+                        put("title", displayName.replace(Regex("\\.(pdf|txt|md|epub)$", RegexOption.IGNORE_CASE), ""))
+                        put("filename", outFile.name)
+                        put("ext", ext)
+                        put("addedAt", Joshua18LedgerDb.watDate(0))
+                    }.toString())
+                    val qId = JSONObject.quote(bookId)
+                    val qName = JSONObject.quote(displayName)
+                    val qExt = JSONObject.quote(ext)
+                    val js = "if (window.onNativeSharedBook) window.onNativeSharedBook($qId, $qName, $qExt);"
+                    runOnUiThread {
+                        if (webPageLoaded) webView.evaluateJavascript(js, null)
+                        else pendingSharedJs = js
+                    }
+                }
+            } catch (_: Exception) {}
+        }.start()
     }
 
     private fun importSharedAudio(uri: Uri) {
@@ -780,6 +838,164 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://calendar.google.com")))
                 } catch (_: Exception) {}
+            }
+        }
+
+        // Permanent SQLite Ledger + Google Sheets Cloud Sync
+        @JavascriptInterface
+        fun getLedgerDashboardJson(): String = Joshua18LedgerDb.get(this@MainActivity).getDashboardJson()
+
+        @JavascriptInterface
+        fun logAutoWordMinutes(activity: String, title: String, mins: Int) {
+            Joshua18LedgerDb.get(this@MainActivity).logWordMinutes(
+                Joshua18LedgerDb.watDate(0),
+                Joshua18LedgerDb.watTime(),
+                activity,
+                title,
+                mins,
+                "Auto"
+            )
+        }
+
+        @JavascriptInterface
+        fun logAutoCraftMinutes(bookTitle: String, mins: Int, note: String) {
+            Joshua18LedgerDb.get(this@MainActivity).logCraftMinutes(
+                Joshua18LedgerDb.watDate(0),
+                Joshua18LedgerDb.watTime(),
+                bookTitle,
+                mins,
+                note
+            )
+        }
+
+        @JavascriptInterface
+        fun getSheetsSyncUrl(): String = CloudLedgerSync.getWebAppUrl(this@MainActivity)
+
+        @JavascriptInterface
+        fun getGoogleSheetLink(): String = CloudLedgerSync.SHEET_URL
+
+        @JavascriptInterface
+        fun setSheetsSyncUrl(url: String) {
+            CloudLedgerSync.setWebAppUrl(this@MainActivity, url)
+        }
+
+        @JavascriptInterface
+        fun syncLedgerToSheetsNow() {
+            CloudLedgerSync.syncAsync(this@MainActivity) { ok, msg ->
+                val qMsg = JSONObject.quote(msg)
+                runOnUiThread {
+                    webView.evaluateJavascript("if (window.onLedgerSyncResult) window.onLedgerSyncResult($ok, $qMsg);", null)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun exportLedgerCsv(): String = Joshua18LedgerDb.get(this@MainActivity).exportCsv()
+
+        // Sermon Playlist / Loop Sermon / Loop Part
+        @JavascriptInterface
+        fun sermonSetPlaybackMode(mode: String, partStartSec: Int, partEndSec: Int) {
+            startService(Intent(this@MainActivity, SermonAudioService::class.java).apply {
+                action = SermonAudioService.ACTION_SET_MODE
+                putExtra("mode", mode)
+                putExtra("partStartSec", partStartSec)
+                putExtra("partEndSec", partEndSec)
+            })
+        }
+
+        // Voice Calibration ("My Voice")
+        @JavascriptInterface
+        fun getVoiceProfileJson(): String = VoicePrintProfile.getProfileJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun clearVoiceProfile() {
+            VoicePrintProfile.clearProfile(this@MainActivity)
+        }
+
+        @JavascriptInterface
+        fun startVoiceCalibration() {
+            VoicePrintProfile.runCalibration(
+                this@MainActivity,
+                onProgress = { pct, msg ->
+                    val qMsg = JSONObject.quote(msg)
+                    runOnUiThread {
+                        webView.evaluateJavascript("if (window.onVoiceCalibrationProgress) window.onVoiceCalibrationProgress($pct, $qMsg);", null)
+                    }
+                },
+                onDone = { ok, msg ->
+                    val qMsg = JSONObject.quote(msg)
+                    runOnUiThread {
+                        webView.evaluateJavascript("if (window.onVoiceCalibrationDone) window.onVoiceCalibrationDone($ok, $qMsg);", null)
+                    }
+                }
+            )
+        }
+
+        // Studio AI Confession Voices & Church Reading Plan
+        @JavascriptInterface
+        fun getCachedConfessionsJson(): String = SermonSyncManager.getCachedConfessionsJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun getCachedReadingPlanJson(): String = SermonSyncManager.getCachedReadingPlanJson(this@MainActivity)
+
+        @JavascriptInterface
+        fun hasOfflineVoice(modId: String): Boolean {
+            val safe = SermonSyncManager.safeId(modId)
+            val f = File(voicesDir, "$safe.mp3")
+            return f.exists() && f.length() > 5120L
+        }
+
+        @JavascriptInterface
+        fun downloadConfessionVoice(modId: String, urlStr: String) {
+            Thread {
+                val safe = SermonSyncManager.safeId(modId)
+                val out = File(voicesDir, "$safe.mp3")
+                val ok = SermonSyncManager.downloadFile(urlStr, out)
+                val qId = JSONObject.quote(modId)
+                runOnUiThread {
+                    webView.evaluateJavascript("if (window.onVoiceDownloadDone) window.onVoiceDownloadDone($qId, $ok);", null)
+                }
+            }.start()
+        }
+
+        // In-App Imported Books (PDF / TXT / MD shared from WhatsApp/Telegram)
+        @JavascriptInterface
+        fun listImportedBooksJson(): String {
+            val arr = JSONArray()
+            booksDir.listFiles()?.filter { it.name.endsWith(".meta.json") }?.sortedByDescending { it.lastModified() }?.forEach { mf ->
+                try {
+                    arr.put(JSONObject(mf.readText(Charsets.UTF_8)))
+                } catch (_: Exception) {}
+            }
+            return arr.toString()
+        }
+
+        @JavascriptInterface
+        fun getPdfPageCount(bookId: String): Int {
+            val f = File(booksDir, "${SermonSyncManager.safeId(bookId)}.pdf")
+            return PdfBookRenderer.getPageCount(f)
+        }
+
+        @JavascriptInterface
+        fun renderPdfPageBase64(bookId: String, pageIdx: Int): String {
+            val f = File(booksDir, "${SermonSyncManager.safeId(bookId)}.pdf")
+            return PdfBookRenderer.renderPageBase64(f, pageIdx)
+        }
+
+        @JavascriptInterface
+        fun readImportedBookText(bookId: String): String {
+            val safe = SermonSyncManager.safeId(bookId)
+            val txt = File(booksDir, "$safe.txt")
+            val md = File(booksDir, "$safe.md")
+            val f = if (txt.exists()) txt else if (md.exists()) md else return ""
+            return try { f.readText(Charsets.UTF_8) } catch (_: Exception) { "" }
+        }
+
+        @JavascriptInterface
+        fun deleteImportedBook(bookId: String) {
+            val safe = SermonSyncManager.safeId(bookId)
+            listOf(".pdf", ".txt", ".md", ".meta.json").forEach { ext ->
+                try { File(booksDir, "$safe$ext").delete() } catch (_: Exception) {}
             }
         }
 

@@ -9,6 +9,9 @@ const MessagesUI = (() => {
   let loadedHtmlId = '';
   let positions = {};
   let useNativePlayer = false;
+  let playMode = 'playlist'; // playlist | loop_one | loop_part
+  let activePartStart = 0;
+  let activePartEnd = 0;
   let nativePlaying = false;
   let nativeDurSec = 0;
   let nativeCurSec = 0;
@@ -188,9 +191,13 @@ const MessagesUI = (() => {
       btn.innerHTML = `<strong>Part ${seg.part}</strong><br><span class="dim">${seg.label.replace(/^Part \d+\s*/, '')}</span>`;
       btn.addEventListener('click', () => {
         activePart = seg.part;
+        activePartStart = seg.startSec || 0;
+        activePartEnd = seg.endSec || 0;
         updateSegmentHighlights();
-        // NEVER call loadAudioFor here: seek cleanly without restarting!
         if (useNativePlayer) {
+          if (playMode === 'loop_part' && window.AndroidBridge.sermonSetPlaybackMode) {
+            window.AndroidBridge.sermonSetPlaybackMode('loop_part', activePartStart, activePartEnd);
+          }
           window.AndroidBridge.sermonPlayOrResume(sermon.id, sermon.title, sermon.audioUrl || '', seg.startSec, speeds[speedIdx]);
         } else {
           const audio = el('nrccAudio');
@@ -339,8 +346,8 @@ const MessagesUI = (() => {
       msgData.sermons.unshift({
         id: fileId,
         title: cleanTitle,
-        speaker: 'Imported from Telegram',
-        source: 'Telegram Share',
+        speaker: 'Imported Audio',
+        source: 'Direct Share',
         dates: ScheduleEngine.getWATNow().dateKey,
         durationSec: 0,
         audioUrl: localUrl,
@@ -351,8 +358,9 @@ const MessagesUI = (() => {
     activePart = 1;
     renderActive();
     if (window.AppUI) {
-      AppUI.switchTab('messages');
-      AppUI.toast(`Imported from Telegram: ${cleanTitle}`);
+      AppUI.switchTab('word');
+      if (window.BibleUI) BibleUI.switchSub('messages');
+      AppUI.toast(`Imported: ${cleanTitle}`);
     }
   };
 
@@ -483,6 +491,23 @@ const MessagesUI = (() => {
       if (syncBtn) syncBtn.classList.add('hidden');
       if (syncStatusEl) syncStatusEl.textContent = 'Live catalogue active.';
     }
+
+    document.querySelectorAll('#msgPlayModePills .pill').forEach((p) => {
+      p.addEventListener('click', () => {
+        playMode = p.dataset.playmode;
+        document.querySelectorAll('#msgPlayModePills .pill').forEach((x) => x.classList.toggle('active', x === p));
+        const sermon = msgData.sermons.find((s) => s.id === activeId);
+        if (sermon && sermon.segments) {
+          const seg = sermon.segments.find((sg) => sg.part === activePart) || sermon.segments[0];
+          if (seg) { activePartStart = seg.startSec || 0; activePartEnd = seg.endSec || 0; }
+        }
+        if (hasNative() && window.AndroidBridge.sermonSetPlaybackMode) {
+          window.AndroidBridge.sermonSetPlaybackMode(playMode, activePartStart, activePartEnd);
+        }
+        const labels = { playlist: 'Play All (Continuous Playlist)', loop_one: 'Loop Current Sermon', loop_part: `Loop Part ${activePart}` };
+        AppUI.toast(labels[playMode] || playMode);
+      });
+    });
 
     await initJournal();
     renderActive();

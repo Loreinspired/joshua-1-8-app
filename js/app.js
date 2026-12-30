@@ -1,12 +1,12 @@
-/* Main App Coordinator: Navigation, Guided Now Dashboard, Theme, Install Prompt & Service Worker */
+/* Main App Coordinator v2.0: Decluttered One-Stop Sanctuary */
 const AppUI = (() => {
   let deferredPrompt = null;
-  let lastNotifiedBlock = '';
 
   function el(id) { return document.getElementById(id); }
 
   function toast(msg) {
     const t = el('toast');
+    if (!t) return;
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(t._timer);
@@ -16,6 +16,8 @@ const AppUI = (() => {
   function switchTab(tab) {
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
     document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    if (tab === 'ledger' && window.TrackerUI) TrackerUI.refresh();
+    if (tab === 'now' && window.TrackerUI) TrackerUI.refresh();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
@@ -37,64 +39,41 @@ const AppUI = (() => {
     const actBtn = el('nowActionBtn');
     actBtn.textContent = focus.actionLabel;
     actBtn.onclick = () => {
-      if (focus.type === 'gym') markBlockDone(focus);
-      else switchTab(focus.actionTab || 'pray');
+      if (focus.actionTab === 'messages') {
+        switchTab('word');
+        if (window.BibleUI) BibleUI.switchSub('messages');
+      } else {
+        switchTab(focus.actionTab || 'pray');
+      }
     };
 
-    const log = await AppDB.getLog(today.wat.dateKey);
-    const doneSet = new Set(log.doneBlocks || []);
-
-    el('nowDoneBtn').textContent = doneSet.has(focus.id) ? 'Completed' : 'Mark Complete';
-    el('nowDoneBtn').onclick = () => markBlockDone(focus);
-
-    // Pinned 1-line daily confession
     const pinned = await AppDB.getKV('pinnedConf', '');
     if (pinned) el('dailyAnchorLine').textContent = `"${pinned}"`;
 
-    // Timeline
     const tl = el('todayTimeline');
     tl.innerHTML = '';
     today.blocks.forEach((b) => {
       const isNow = today.active && today.active.id === b.id;
-      const isDone = doneSet.has(b.id);
       const item = document.createElement('div');
-      item.className = 'timeline-item' + (isNow ? ' is-now' : '') + (isDone ? ' is-done' : '');
+      item.className = 'timeline-item' + (isNow ? ' is-now' : '');
       item.innerHTML = `
         <div class="timeline-time">${ScheduleEngine.formatTime(b.start)}</div>
         <div class="timeline-info">
           <div class="timeline-title">${b.title}</div>
           <div class="timeline-sub">${b.rangeLabel}</div>
         </div>
-        <button class="pill ${isDone ? 'pill-emerald' : ''}">${isDone ? 'Done' : 'Open'}</button>
+        <span class="pill">Open</span>
       `;
-      item.addEventListener('click', () => switchTab(b.actionTab || 'now'));
+      item.addEventListener('click', () => {
+        if (b.actionTab === 'messages') {
+          switchTab('word');
+          if (window.BibleUI) BibleUI.switchSub('messages');
+        } else {
+          switchTab(b.actionTab || 'now');
+        }
+      });
       tl.appendChild(item);
     });
-
-    // Notify once when entering a new block (if permission granted)
-    if (today.active && lastNotifiedBlock !== today.active.id && 'Notification' in window && Notification.permission === 'granted') {
-      lastNotifiedBlock = today.active.id;
-      new Notification(today.active.title, {
-        body: today.active.steps[0] || 'Open Joshua 1:8 Command to begin.',
-        icon: './icons/icon-192.png'
-      });
-    }
-  }
-
-  async function markBlockDone(block) {
-    const wat = ScheduleEngine.getWATNow();
-    const log = await AppDB.getLog(wat.dateKey);
-    const set = new Set(log.doneBlocks || []);
-    set.add(block.id);
-    log.doneBlocks = Array.from(set);
-    if (block.type === 'gym') log.gymDone = true;
-    if (block.type === 'craft') log.craftDone = true;
-    if (block.type === 'word') log.wordMins = Math.max(log.wordMins || 0, 30);
-    if (block.type === 'pray') log.tonguesMins = Math.max(log.tonguesMins || 0, 60);
-    await AppDB.saveLog(log);
-    toast(`Completed: ${block.title}`);
-    await renderNow();
-    if (window.TrackerUI) TrackerUI.refresh();
   }
 
   async function initTheme() {
@@ -146,9 +125,7 @@ const AppUI = (() => {
   };
 
   window.openRealityReview = () => {
-    if (window.TrackerUI && TrackerUI.openRealityReview) {
-      TrackerUI.openRealityReview();
-    }
+    switchTab('ledger');
   };
 
   async function init() {

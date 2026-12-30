@@ -22,8 +22,23 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
             return
         }
 
-        val title = intent.getStringExtra("title") ?: "Joshua 1:8 Reminder"
-        val body = intent.getStringExtra("body") ?: "Open Joshua 1:8 Command to begin."
+        var title = intent.getStringExtra("title") ?: "Joshua 1:8 Reminder"
+        var body = intent.getStringExtra("body") ?: "Open Joshua 1:8 Command to begin."
+
+        // Smart catch-up nudge: only notify if something core is still undone today
+        if (id in 851..867) {
+            val d = Joshua18LedgerDb.get(context).getTodayDeficits()
+            val gaps = mutableListOf<String>()
+            if (d.optInt("tonguesLeft") >= 15) gaps.add("${d.optInt("tonguesLeft")}m Tongues")
+            if (d.optInt("wordLeft") >= 15) gaps.add("${d.optInt("wordLeft")}m Word/NRCC")
+            if (d.optInt("craftLeft") >= 15) gaps.add("${d.optInt("craftLeft")}m Craft")
+            if (gaps.isEmpty()) {
+                AlarmScheduler.ALL_ALARMS.find { it.id == id }?.let { AlarmScheduler.scheduleOne(context, it) }
+                return
+            }
+            title = "Still open today: ${gaps.joinToString(", ")}"
+            body = "A quick catch-up block before bedtime keeps your week moving steadily."
+        }
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "joshua18_schedule"
