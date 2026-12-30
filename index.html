@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en-NG">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0E1015">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Joshua 1:8 Command</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">1:8</div>
+      <div>
+        <div class="brand-title">Joshua 1:8 Command</div>
+        <div class="brand-sub" id="topClock">Loading WAT...</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnInstall" title="Install app on Redmi A3" hidden>📲</button>
+      <button class="icon-btn" id="btnTheme" title="Toggle dark/light theme">🌙</button>
+      <button class="icon-btn" id="btnProgress" title="Streaks &amp; Settings">📊</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: NOW -->
+    <section id="view-now" class="view active">
+      <div class="card card-gold" id="nowCard">
+        <div class="card-header">
+          <span class="eyebrow" id="nowBadge">RIGHT NOW (WAT)</span>
+          <span class="pill pill-gold" id="nowCountdown">-- min left</span>
+        </div>
+        <h2 id="nowTitle">Preparing your day...</h2>
+        <p class="muted mt-1" id="nowSubtitle"></p>
+        <ul class="step-list" id="nowSteps"></ul>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="nowActionBtn">Open Current Block</button>
+          <button class="btn" id="nowDoneBtn">Mark Complete</button>
+        </div>
+      </div>
+
+      <div class="card" id="middayCard">
+        <div class="eyebrow">TODAY'S CONFESSION &amp; MIDDAY WEAVE</div>
+        <p class="serif mt-1" id="dailyAnchorLine">"This book of the law shall not depart out of thy mouth; but thou shalt meditate therein day and night..." (Joshua 1:8)</p>
+        <div class="btn-row mt-2">
+          <button class="btn btn-sm" id="btnOpenTodayConf">Open Today's Confession</button>
+          <button class="btn btn-sm" id="btnLogSleep">Log Sleep</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="eyebrow">7-DAY STREAK</span>
+          <span class="dim" id="todaySleepLabel">Target: 6.75 to 7.5 hrs</span>
+        </div>
+        <div class="streak-grid" id="nowStreaks"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="eyebrow">TODAY'S FULL SCHEDULE (WAT)</span>
+          <span class="dim" id="todayDayLabel"></span>
+        </div>
+        <div id="todayTimeline"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PRAY -->
+    <section id="view-pray" class="view">
+      <div class="card prayer-stage">
+        <div class="card-header">
+          <span class="eyebrow">HOUR 1: TONGUES GUARD</span>
+          <span class="pill pill-gold" id="prayResetsBadge">Resets: 0</span>
+        </div>
+
+        <div class="seg-tabs" id="prayModeTabs">
+          <button class="seg-btn active" data-mode="strict">Strict Reset</button>
+          <button class="seg-btn" data-mode="lap">Lap Reset</button>
+          <button class="seg-btn" data-mode="grace">Grace Pause</button>
+        </div>
+
+        <div class="voice-ring" id="voiceRing">
+          <div>
+            <div class="timer-display" id="prayTimer">00:00</div>
+            <div class="timer-target" id="prayTargetLabel">Target: 60:00</div>
+            <div class="voice-status" id="voiceStatus">Ready to begin</div>
+          </div>
+        </div>
+
+        <div class="lap-row" aria-label="Four 15-minute laps">
+          <div class="lap-chip"><div class="lap-fill" id="lap0"></div></div>
+          <div class="lap-chip"><div class="lap-fill" id="lap1"></div></div>
+          <div class="lap-chip"><div class="lap-fill" id="lap2"></div></div>
+          <div class="lap-chip"><div class="lap-fill" id="lap3"></div></div>
+        </div>
+
+        <div class="meter-wrap" title="Live on-device voice level (nothing recorded or uploaded)">
+          <div class="meter-fill" id="micMeterFill"></div>
+          <div class="meter-thresh" id="micThreshLine" style="left: 18%;"></div>
+        </div>
+        <p class="dim" id="micPrivacyNote">100% on-device mic check. Nothing is recorded or uploaded.</p>
+
+        <div class="btn-row mt-2">
+          <button class="btn btn-primary" id="btnPrayStart">Start Praying</button>
+          <button class="btn" id="btnPrayGrace">Pause 60s</button>
+        </div>
+        <div class="btn-row mt-1">
+          <button class="btn btn-sm" id="btnPrayConfDrawer">Today's Confession</button>
+          <button class="btn btn-sm" id="btnNightAltar">Dim Night Altar</button>
+          <button class="btn btn-sm btn-danger" id="btnPrayStop">End &amp; Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow mb-2">MIC &amp; NUDGE TUNING (REDMI A3)</div>
+        <div class="field">
+          <label for="micSensitivity">Voice Sensitivity (<span id="sensVal">18</span>%)</label>
+          <input type="range" id="micSensitivity" min="6" max="50" value="18" style="width:100%;">
+        </div>
+        <div class="select-row">
+          <div class="field">
+            <label for="nudgeSec">Gentle Nudge (sec)</label>
+            <input type="number" id="nudgeSec" class="input" min="10" max="60" value="20">
+          </div>
+          <div class="field">
+            <label for="resetSec">Reset After (sec)</label>
+            <input type="number" id="resetSec" class="input" min="20" max="120" value="45">
+          </div>
+        </div>
+        <label class="check-item">
+          <input type="checkbox" id="chkVoicePrompt" checked>
+          <span>Speak gentle voice nudge ("Keep praying in the Spirit") on silence</span>
+        </label>
+        <label class="check-item">
+          <input type="checkbox" id="chkUseMic" checked>
+          <span>Use microphone silence detection (uncheck for manual timer)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- TAB 3: WORD -->
+    <section id="view-word" class="view">
+      <div class="seg-tabs" id="wordSubTabs">
+        <button class="seg-btn active" data-sub="bible">KJV Bible</button>
+        <button class="seg-btn" data-sub="confessions">Confessions (Male)</button>
+      </div>
+
+      <div id="wordBiblePane">
+        <div class="card">
+          <div class="select-row">
+            <select id="bibleBook"></select>
+            <select id="bibleChapter"></select>
+          </div>
+          <div class="btn-row mt-2">
+            <button class="btn btn-sm" id="btnPrevChap">Prev</button>
+            <button class="btn btn-sm btn-primary" id="btnReadChapAudio">Listen Chapter</button>
+            <button class="btn btn-sm" id="btnNextChap">Next</button>
+          </div>
+          <div class="field mt-2" style="margin-bottom:0;">
+            <input type="search" id="bibleSearch" class="input" placeholder="Search KJV Bible (e.g. meditate day and night)...">
+          </div>
+        </div>
+
+        <div class="card hidden" id="bibleSearchResults"></div>
+        <div class="card" id="bibleTextCard">
+          <div class="card-header">
+            <span class="eyebrow" id="bibleChapHeading">Joshua 1</span>
+            <button class="btn btn-sm" id="btnMarkWordRead">Mark Read</button>
+          </div>
+          <div id="bibleVerses">Loading offline KJV Bible...</div>
+        </div>
+      </div>
+
+      <div id="wordConfPane" class="hidden">
+        <div class="card card-gold">
+          <div class="eyebrow">MALE EDITION: HUSBAND &amp; FATHER ONLY</div>
+          <p class="muted mt-1">Foundation: Pastor Oluwambefunmi Ojo's <em>My Faith Confessions</em> + your <em>Seven Cardinal Truths</em> &amp; <em>Confession on the Blessing</em>. Tap any scripture pill to open it offline.</p>
+          <div class="pill-row" id="confModulePills"></div>
+        </div>
+        <div class="card conf-body" id="confModuleCard"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: NRCC -->
+    <section id="view-messages" class="view">
+      <div class="card card-gold">
+        <div class="eyebrow" id="msgAssignEyebrow">TODAY'S NRCC MEDITATION</div>
+        <h3 id="msgActiveTitle">Prayer Catalyst</h3>
+        <p class="muted mt-1" id="msgActiveMeta">Apostle Jide Ojo</p>
+        <div class="audio-controls mt-2">
+          <audio id="nrccAudio" controls preload="metadata"></audio>
+          <div class="seg-cards" id="msgSegments"></div>
+          <div class="btn-row">
+            <button class="btn btn-sm" id="btnMsgBack">-15s</button>
+            <button class="btn btn-sm" id="btnMsgFwd">+15s</button>
+            <button class="btn btn-sm" id="btnMsgSpeed">1.0x</button>
+          </div>
+          <div class="btn-row">
+            <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+              Import MP3 / M4A
+              <input type="file" id="msgFileInput" accept="audio/*" hidden>
+            </label>
+            <a class="btn btn-sm" href="https://t.me/Nrccmessages" target="_blank" rel="noopener">Open @Nrccmessages</a>
+          </div>
+          <p class="dim" id="msgImportStatus"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow mb-2">3-LINE JOSHUA 1:8 "OBSERVE TO DO" NOTE</div>
+        <div class="field">
+          <label for="jTruth">1. Truth seen today</label>
+          <textarea id="jTruth" placeholder="What did God's Word illuminate today?"></textarea>
+        </div>
+        <div class="field">
+          <label for="jConf">2. 1-line daily confession (pinned to Now tab)</label>
+          <input type="text" id="jConf" class="input" placeholder="e.g. I walk in clear discernment and deep roots in God today.">
+        </div>
+        <div class="field">
+          <label for="jObed">3. Concrete obedience step today</label>
+          <input type="text" id="jObed" class="input" placeholder="One decision or action in Clearwater, NBA, NRCC, or personal life.">
+        </div>
+        <button class="btn btn-emerald btn-block" id="btnSaveJournal">Save Note &amp; Log Hour 2</button>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow mb-2">JANUARY 2027 NRCC TRACK</div>
+        <div id="msgList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CRAFT -->
+    <section id="view-books" class="view">
+      <div class="seg-tabs" id="craftSubTabs">
+        <button class="seg-btn active" data-sub="hub">Books &amp; Listen</button>
+        <button class="seg-btn" data-sub="library">My Library</button>
+        <button class="seg-btn" data-sub="castles">Paragraph Castles</button>
+      </div>
+
+      <div id="craftHubPane">
+        <div class="pill-row" id="bookTrackPills">
+          <button class="pill active" data-track="ALL">All</button>
+          <button class="pill" data-track="A">Track A: Sharpness</button>
+          <button class="pill" data-track="B">Track B: Law</button>
+          <button class="pill" data-track="C">Track C: Eloquence</button>
+        </div>
+        <div id="booksList"></div>
+      </div>
+
+      <div id="craftLibPane" class="hidden">
+        <div class="card card-gold">
+          <div class="eyebrow">BYO BOOKS &amp; AUDIOBOOKS (OFFLINE)</div>
+          <p class="muted mt-1">Import books or audiobooks you own (<code>.mp3</code>, <code>.m4a</code>, <code>.m4b</code>, <code>.txt</code>, <code>.md</code>, or <code>.pdf</code>). Audio plays with speed &amp; resume; text books get built-in Read-Aloud voice.</p>
+          <label class="btn btn-primary btn-block mt-2" style="cursor:pointer;">
+            Import Book or Audiobook
+            <input type="file" id="libFileInput" accept="audio/*,.m4b,.txt,.md,.pdf" hidden>
+          </label>
+        </div>
+        <div id="libAudioCard" class="card hidden">
+          <div class="eyebrow" id="libAudioTitle">Playing</div>
+          <audio id="libAudioPlayer" controls class="mt-1"></audio>
+          <div class="btn-row mt-1">
+            <button class="btn btn-sm" id="btnLibSpeed">1.0x</button>
+            <button class="btn btn-sm" id="btnLibSleep">Sleep 15m</button>
+          </div>
+        </div>
+        <div id="libItems"></div>
+      </div>
+
+      <div id="craftCastlesPane" class="hidden">
+        <div class="card card-gold">
+          <div class="eyebrow" id="castlePromptEyebrow">TODAY'S 10-MINUTE PARAGRAPH DRILL</div>
+          <p class="muted mt-1" id="castlePromptText"></p>
+          <div class="field mt-2">
+            <label for="castleTitle">Title / Memory</label>
+            <input type="text" id="castleTitle" class="input" placeholder="e.g. The quiet pause before she laughs">
+          </div>
+          <div class="field">
+            <label for="castleBody">Your Paragraph</label>
+            <textarea id="castleBody" style="min-height:130px;" placeholder="Build a room she can step into..."></textarea>
+          </div>
+          <div class="eyebrow mb-2">5-POINT CASTLE ARCHITECTURE CHECKLIST</div>
+          <label class="check-item"><input type="checkbox" class="castle-chk"> <span>Specific observation over generic compliments</span></label>
+          <label class="check-item"><input type="checkbox" class="castle-chk"> <span>Concrete imagery and sensory detail</span></label>
+          <label class="check-item"><input type="checkbox" class="castle-chk"> <span>Balanced rhythm (pair flowing sentence with short landing line)</span></label>
+          <label class="check-item"><input type="checkbox" class="castle-chk"> <span>Emotional truth over showy vocabulary</span></label>
+          <label class="check-item"><input type="checkbox" class="castle-chk"> <span>Read aloud to test its music</span></label>
+          <div class="btn-row mt-2">
+            <button class="btn btn-sm" id="btnHearParagraph">Hear My Paragraph</button>
+            <button class="btn btn-primary" id="btnSaveCastle">Save to Vault</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="eyebrow mb-2">PRIVATE PARAGRAPH CASTLE VAULT</div>
+          <div id="castleVault"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <button class="nav-btn active" data-tab="now"><span class="nav-icon">🧭</span><span>Now</span></button>
+    <button class="nav-btn" data-tab="pray"><span class="nav-icon">🔥</span><span>Pray</span></button>
+    <button class="nav-btn" data-tab="word"><span class="nav-icon">📖</span><span>Word</span></button>
+    <button class="nav-btn" data-tab="messages"><span class="nav-icon">🎧</span><span>NRCC</span></button>
+    <button class="nav-btn" data-tab="books"><span class="nav-icon">✒️</span><span>Craft</span></button>
+  </nav>
+
+  <!-- Reader Modal -->
+  <dialog id="readerDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow" id="readerEyebrow">BOOK READER</div>
+        <h3 id="readerTitle" style="font-size:15px;"></h3>
+      </div>
+      <button class="icon-btn" id="btnCloseReader" aria-label="Close reader">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="btn-row mb-2">
+        <select id="readerChapterSelect"></select>
+        <button class="btn btn-sm btn-primary" id="btnReaderListen">Listen</button>
+      </div>
+      <div id="readerContent" class="conf-body"></div>
+      <div class="btn-row mt-2">
+        <button class="btn btn-sm" id="btnReaderPrev">Prev Chapter</button>
+        <button class="btn btn-sm" id="btnReaderNext">Next Chapter</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Confession Overlay Modal (used inside Pray tab) -->
+  <dialog id="confDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">SPEAK ALOUD WHILE PRAYING</div>
+        <h3 id="confModalTitle" style="font-size:15px;">Today's Confessions</h3>
+      </div>
+      <button class="icon-btn" id="btnCloseConf" aria-label="Close confession">✕</button>
+    </div>
+    <div class="dialog-body conf-body" id="confModalBody"></div>
+  </dialog>
+
+  <!-- Progress & Settings Modal -->
+  <dialog id="progressDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">PROGRESS &amp; SETTINGS</div>
+        <h3 style="font-size:15px;">Accountability Dashboard</h3>
+      </div>
+      <button class="icon-btn" id="btnCloseProgress" aria-label="Close settings">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div id="progressStats"></div>
+      <div class="field mt-2">
+        <label for="sleepInput">Last Night's Sleep (hours)</label>
+        <div class="btn-row">
+          <input type="number" step="0.25" min="2" max="12" id="sleepInput" class="input" value="7.0">
+          <button class="btn btn-sm btn-primary" id="btnSaveSleep">Save</button>
+        </div>
+      </div>
+      <div class="card" style="background:var(--bg-elevated);">
+        <div class="eyebrow mb-2">NOTIFICATIONS &amp; BACKUP</div>
+        <button class="btn btn-sm btn-block mb-2" id="btnEnableNotif">Enable Block Notifications</button>
+        <div class="btn-row">
+          <button class="btn btn-sm" id="btnExportBackup">Export JSON Backup</button>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            Restore Backup
+            <input type="file" id="importBackupInput" accept=".json" hidden>
+          </label>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./js/db.js"></script>
+  <script src="./js/schedule.js"></script>
+  <script src="./js/prayer-engine.js"></script>
+  <script src="./js/bible.js"></script>
+  <script src="./js/messages.js"></script>
+  <script src="./js/books.js"></script>
+  <script src="./js/tracker.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

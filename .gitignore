@@ -1,0 +1,4 @@
+build_data.py
+data/raw/
+.DS_Store
+Thumbs.db

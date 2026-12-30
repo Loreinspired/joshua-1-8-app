@@ -1,0 +1,236 @@
+{
+  "books": [
+    {
+      "id": "as-a-man-thinketh",
+      "title": "As a Man Thinketh",
+      "author": "James Allen",
+      "track": "A",
+      "quarter": "Q1",
+      "pd": true,
+      "why": "Short, razor-sharp classic on thought discipline and mental clarity.",
+      "links": [
+        { "label": "LibriVox Audio", "url": "https://librivox.org/search?q=As+a+Man+Thinketh&search_form=advanced" }
+      ]
+    },
+    {
+      "id": "how-to-read-a-book",
+      "title": "How to Read a Book",
+      "author": "Mortimer J. Adler & Charles Van Doren",
+      "track": "A",
+      "quarter": "Q1",
+      "pd": false,
+      "why": "Turns passive reading into analytical mastery across law, strategy, and literature.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=How+to+Read+a+Book+Adler" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=How%20to%20Read%20a%20Book%20Adler&c=books" },
+        { "label": "Rovingheights NG", "url": "https://rhbooks.com.ng/?s=How+to+Read+a+Book&post_type=product" }
+      ]
+    },
+    {
+      "id": "deep-work",
+      "title": "Deep Work",
+      "author": "Cal Newport",
+      "track": "A",
+      "quarter": "Q1",
+      "pd": false,
+      "why": "Protects sustained focus for legal drafting, prayer, and leadership in 2027.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Deep+Work+Cal+Newport" },
+        { "label": "Kindle / Amazon", "url": "https://www.amazon.com/s?k=Deep+Work+Cal+Newport" },
+        { "label": "Rovingheights NG", "url": "https://rhbooks.com.ng/?s=Deep+Work&post_type=product" }
+      ]
+    },
+    {
+      "id": "make-it-stick",
+      "title": "Make It Stick",
+      "author": "Peter C. Brown, Henry L. Roediger III & Mark A. McDaniel",
+      "track": "A",
+      "quarter": "Q2",
+      "pd": false,
+      "why": "Science-backed recall and retention for cases, principles, and Scripture.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Make+It+Stick" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=Make%20It%20Stick&c=books" }
+      ]
+    },
+    {
+      "id": "thinking-fast-and-slow",
+      "title": "Thinking, Fast and Slow",
+      "author": "Daniel Kahneman",
+      "track": "A",
+      "quarter": "Q3",
+      "pd": false,
+      "why": "Spots cognitive bias in negotiation, litigation strategy, and executive decisions.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Thinking+Fast+and+Slow" },
+        { "label": "Rovingheights NG", "url": "https://rhbooks.com.ng/?s=Thinking+Fast+and+Slow&post_type=product" }
+      ]
+    },
+    {
+      "id": "art-of-thinking-clearly",
+      "title": "The Art of Thinking Clearly",
+      "author": "Rolf Dobelli",
+      "track": "A",
+      "quarter": "Q4",
+      "pd": false,
+      "why": "99 compact mental models to sharpen judgement quickly.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=The+Art+of+Thinking+Clearly" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=The%20Art%20of%20Thinking%20Clearly&c=books" }
+      ]
+    },
+    {
+      "id": "cross-examination",
+      "title": "The Art of Cross-Examination",
+      "author": "Francis L. Wellman",
+      "track": "B",
+      "quarter": "Built-In",
+      "pd": true,
+      "why": "Timeless courtroom advocacy, question control, and calm composure under pressure.",
+      "links": [
+        { "label": "LibriVox Audio", "url": "https://librivox.org/search?q=Art+of+Cross-Examination&search_form=advanced" }
+      ]
+    },
+    {
+      "id": "legal-writing-plain-english",
+      "title": "Legal Writing in Plain English",
+      "author": "Bryan A. Garner",
+      "track": "B",
+      "quarter": "Q1",
+      "pd": false,
+      "why": "Direct, authoritative legal prose for Clearwater Partners briefs and advisories.",
+      "links": [
+        { "label": "Kindle / Amazon", "url": "https://www.amazon.com/s?k=Legal+Writing+in+Plain+English+Garner" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=Legal%20Writing%20in%20Plain%20English&c=books" }
+      ]
+    },
+    {
+      "id": "making-your-case",
+      "title": "Making Your Case: The Art of Persuading Judges",
+      "author": "Antonin Scalia & Bryan A. Garner",
+      "track": "B",
+      "quarter": "Q2",
+      "pd": false,
+      "why": "Masterclass in structuring written addresses and oral persuasion.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Making+Your+Case+Scalia+Garner" },
+        { "label": "Kindle / Amazon", "url": "https://www.amazon.com/s?k=Making+Your+Case+Scalia+Garner" }
+      ]
+    },
+    {
+      "id": "the-winning-brief",
+      "title": "The Winning Brief",
+      "author": "Bryan A. Garner",
+      "track": "B",
+      "quarter": "Q3",
+      "pd": false,
+      "why": "100 concrete tips for memorable briefs of argument and appellate drafting.",
+      "links": [
+        { "label": "Kindle / Amazon", "url": "https://www.amazon.com/s?k=The+Winning+Brief+Bryan+Garner" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=The%20Winning%20Brief%20Garner&c=books" }
+      ]
+    },
+    {
+      "id": "never-split-the-difference",
+      "title": "Never Split the Difference",
+      "author": "Chris Voss",
+      "track": "B",
+      "quarter": "Q4",
+      "pd": false,
+      "why": "Tactical empathy and high-stakes negotiation for commercial deals and disputes.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Never+Split+the+Difference" },
+        { "label": "Rovingheights NG", "url": "https://rhbooks.com.ng/?s=Never+Split+the+Difference&post_type=product" }
+      ]
+    },
+    {
+      "id": "the-prophet",
+      "title": "The Prophet",
+      "author": "Kahlil Gibran",
+      "track": "C",
+      "quarter": "Built-In",
+      "pd": true,
+      "why": "Pure cadence, luminous imagery, and tender reflections on love, marriage, and work.",
+      "links": [
+        { "label": "LibriVox Audio", "url": "https://librivox.org/search?q=The+Prophet+Kahlil+Gibran&search_form=advanced" }
+      ]
+    },
+    {
+      "id": "keats-letters",
+      "title": "Letters of John Keats to Fanny Brawne",
+      "author": "John Keats",
+      "track": "C",
+      "quarter": "Built-In",
+      "pd": true,
+      "why": "Primary-source study in devotion, specificity, and building castles out of paragraphs.",
+      "links": [
+        { "label": "LibriVox Audio", "url": "https://librivox.org/search?q=John+Keats+letters&search_form=advanced" }
+      ]
+    },
+    {
+      "id": "elements-of-eloquence",
+      "title": "The Elements of Eloquence",
+      "author": "Mark Forsyth",
+      "track": "C",
+      "quarter": "Q1",
+      "pd": false,
+      "why": "Reveals the rhetorical figures that make lines unforgettable in love and in court.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Elements+of+Eloquence+Mark+Forsyth" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=Elements%20of%20Eloquence%20Forsyth&c=books" }
+      ]
+    },
+    {
+      "id": "on-writing-well",
+      "title": "On Writing Well",
+      "author": "William Zinsser",
+      "track": "C",
+      "quarter": "Q1",
+      "pd": false,
+      "why": "Strips away clutter so your warmth, humour, and intelligence shine clearly.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=On+Writing+Well+Zinsser" },
+        { "label": "Everand", "url": "https://www.everand.com/search?query=On%20Writing%20Well%20Zinsser" }
+      ]
+    },
+    {
+      "id": "the-four-loves",
+      "title": "The Four Loves",
+      "author": "C. S. Lewis",
+      "track": "C",
+      "quarter": "Q2",
+      "pd": false,
+      "why": "Deep, grounded wisdom on affection, friendship, romance, and covenant love.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=The+Four+Loves+C+S+Lewis" },
+        { "label": "Rovingheights NG", "url": "https://rhbooks.com.ng/?s=The+Four+Loves&post_type=product" }
+      ]
+    },
+    {
+      "id": "things-fall-apart",
+      "title": "Things Fall Apart",
+      "author": "Chinua Achebe",
+      "track": "C",
+      "quarter": "Q3",
+      "pd": false,
+      "why": "Nigerian proverbial weight, restraint, and sentence music worth absorbing deeply.",
+      "links": [
+        { "label": "Audible", "url": "https://www.audible.com/search?keywords=Things+Fall+Apart+Achebe" },
+        { "label": "Rovingheights NG", "url": "https://rhbooks.com.ng/?s=Things+Fall+Apart&post_type=product" }
+      ]
+    },
+    {
+      "id": "artful-sentences",
+      "title": "Artful Sentences: Syntax as Style",
+      "author": "Virginia Tufte",
+      "track": "C",
+      "quarter": "Q4",
+      "pd": false,
+      "why": "Blueprint for crafting balanced, musical sentences that linger in the memory.",
+      "links": [
+        { "label": "Kindle / Amazon", "url": "https://www.amazon.com/s?k=Artful+Sentences+Virginia+Tufte" },
+        { "label": "Google Play Books", "url": "https://play.google.com/store/search?q=Artful%20Sentences%20Virginia%20Tufte&c=books" }
+      ]
+    }
+  ]
+}

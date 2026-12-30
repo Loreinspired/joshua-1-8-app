@@ -1,0 +1,590 @@
+{
+  "timezone": "Africa/Lagos",
+  "startDate": "2026-12-30",
+  "gymOption": "Option A (Mon to Fri, 7:00 AM to 7:50 AM WAT, right after Mountain of the Lord)",
+  "middayWeaveTime": "13:00",
+  "days": {
+    "mon": {
+      "label": "Monday",
+      "sleepTarget": "Sun 9:00 PM to Mon 4:00 AM (7.0 hrs)",
+      "lightsOut": "21:30",
+      "confessionModules": ["cardinal", "career", "finance"],
+      "track": "A",
+      "trackLabel": "Track A: Mental Sharpness & Strategic Thinking",
+      "writingPrompt": "Write a crisp 4-sentence synthesis of one sharp idea you read tonight. End with a single sentence you could speak cleanly in a boardroom.",
+      "blocks": [
+        {
+          "id": "mon-h1",
+          "start": "04:00",
+          "end": "05:00",
+          "title": "Hour 1: Tongues & Confessions",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Speak aloud Seven Cardinal Truths About The Scripture.",
+            "Speak Business / Career and My Finance modules.",
+            "Pray in tongues for 45 to 50 minutes with Mic Guard active.",
+            "Spend 5 minutes recording impressions before Monday Leaders' Prayer."
+          ]
+        },
+        {
+          "id": "mon-lp",
+          "start": "05:00",
+          "end": "06:00",
+          "title": "NRCC Leaders' Prayer",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join the corporate NRCC Monday Leaders' Prayer watch.",
+            "Keep your spirit alert and stand in alignment with leadership."
+          ]
+        },
+        {
+          "id": "mon-motl",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "NRCC Mountain of the Lord",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Apostle Jide Ojo on the Mountain of the Lord (6:00 AM to 7:00 AM WAT).",
+            "Write down any prophetic instruction or scripture highlighted."
+          ]
+        },
+        {
+          "id": "mon-gym",
+          "start": "07:00",
+          "end": "07:50",
+          "title": "Weekday Gym (Fitness & Stewardship)",
+          "type": "gym",
+          "actionTab": "now",
+          "actionLabel": "Mark Gym Done",
+          "steps": [
+            "Train deliberately for strength and endurance.",
+            "Remember your My Health confession: I am a good steward of God's grace."
+          ]
+        },
+        {
+          "id": "mon-h2",
+          "start": "19:15",
+          "end": "20:15",
+          "title": "Hour 2: Bible Reading & NRCC Meditation",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Play Today's Sermon",
+          "steps": [
+            "Read your Bible passage slowly for 20 minutes.",
+            "Listen to today's NRCC sermon segment (20 to 30 mins) and open cited verses.",
+            "Write your 3-line Joshua 1:8 Observe to Do note below the player."
+          ]
+        },
+        {
+          "id": "mon-craft",
+          "start": "20:15",
+          "end": "21:15",
+          "title": "Track A: Mental Sharpness & Paragraph Drill",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Books & Craft",
+          "steps": [
+            "Read 40 minutes from your Track A book.",
+            "Write tonight's crisp 4-sentence synthesis in the Paragraph Castle studio.",
+            "Close with a 5-minute Night-Watch review. Lights out by 9:30 PM."
+          ]
+        }
+      ]
+    },
+    "tue": {
+      "label": "Tuesday",
+      "sleepTarget": "Mon 9:30 PM to Tue 4:30 AM (7.0 hrs)",
+      "lightsOut": "21:30",
+      "confessionModules": ["cardinal", "spiritual", "protection"],
+      "track": "B",
+      "trackLabel": "Track B: Law Practice, Persuasion & Appellate Prose",
+      "writingPrompt": "Draft one persuasive legal opening paragraph. Clear claim, crisp rhythm, zero bloat. Make every word earn its seat.",
+      "blocks": [
+        {
+          "id": "tue-h1",
+          "start": "04:30",
+          "end": "05:30",
+          "title": "Hour 1: Tongues & Confessions",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Speak Seven Cardinal Truths, My Spiritual Realities, and Protection.",
+            "Pray in tongues for 45 to 50 minutes with Mic Guard active."
+          ]
+        },
+        {
+          "id": "tue-h2a",
+          "start": "05:30",
+          "end": "06:00",
+          "title": "Hour 2 (Part 1): Morning Bible Reading",
+          "type": "word",
+          "actionTab": "word",
+          "actionLabel": "Open KJV Bible",
+          "steps": [
+            "Read directly from the offline KJV Bible for 30 quiet minutes.",
+            "Tap to highlight 1 or 2 anchor verses for today."
+          ]
+        },
+        {
+          "id": "tue-motl",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "NRCC Mountain of the Lord",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Mountain of the Lord (6:00 AM to 7:00 AM WAT)."
+          ]
+        },
+        {
+          "id": "tue-gym",
+          "start": "07:00",
+          "end": "07:50",
+          "title": "Weekday Gym (Fitness & Stewardship)",
+          "type": "gym",
+          "actionTab": "now",
+          "actionLabel": "Mark Gym Done",
+          "steps": [
+            "Complete your morning workout and shower before office or court hours."
+          ]
+        },
+        {
+          "id": "tue-h2b",
+          "start": "19:30",
+          "end": "20:15",
+          "title": "Hour 2 (Part 2): NRCC Meditation & Note",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Play Today's Sermon",
+          "steps": [
+            "Listen slowly to today's NRCC sermon segment.",
+            "Save your 3-line Observe to Do note before evening reading."
+          ]
+        },
+        {
+          "id": "tue-craft",
+          "start": "20:15",
+          "end": "21:15",
+          "title": "Track B: Law Practice & Advocacy Drill",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Books & Craft",
+          "steps": [
+            "Read 40 minutes of legal writing, persuasion, or appellate craft.",
+            "Draft one sharp persuasive paragraph, then read it aloud.",
+            "5-minute Night-Watch review. Lights out by 9:30 PM."
+          ]
+        }
+      ]
+    },
+    "wed": {
+      "label": "Wednesday (Pray & Fast)",
+      "sleepTarget": "Tue 9:30 PM to Wed 4:30 AM (7.0 hrs)",
+      "lightsOut": "21:30",
+      "confessionModules": ["cardinal", "ministry", "body", "wed_prayer"],
+      "track": "C",
+      "trackLabel": "Track C: Eloquent Communication, Literature & Love",
+      "writingPrompt": "Build a small room in one paragraph for the love of your life. Notice one specific detail, pair a flowing sentence with a short landing line, and read it aloud.",
+      "blocks": [
+        {
+          "id": "wed-h1",
+          "start": "04:30",
+          "end": "05:30",
+          "title": "Hour 1: Tongues & Wednesday Confessions",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Speak Seven Cardinal Truths, My Ministry, The Body of Christ, and your Wednesday Restore & Discernment Prayer.",
+            "Pray in tongues for 45 to 50 minutes with Mic Guard active."
+          ]
+        },
+        {
+          "id": "wed-h2a",
+          "start": "05:30",
+          "end": "06:00",
+          "title": "Hour 2 (Part 1): Morning Bible Reading",
+          "type": "word",
+          "actionTab": "word",
+          "actionLabel": "Open KJV Bible",
+          "steps": [
+            "Read Joshua 1:1 to 9 (or your current chapter) slowly.",
+            "Highlight one verse to carry through your fast."
+          ]
+        },
+        {
+          "id": "wed-motl",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "NRCC Mountain of the Lord",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Mountain of the Lord (6:00 AM to 7:00 AM WAT)."
+          ]
+        },
+        {
+          "id": "wed-gym",
+          "start": "07:00",
+          "end": "07:50",
+          "title": "Light Gym / Active Rest (Fasting Day)",
+          "type": "gym",
+          "actionTab": "now",
+          "actionLabel": "Mark Done",
+          "steps": [
+            "Keep intensity sensible since today is Pray & Fast."
+          ]
+        },
+        {
+          "id": "wed-h2b",
+          "start": "13:00",
+          "end": "13:35",
+          "title": "Hour 2 (Part 2): Fasting Lunch NRCC Meditation",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Play Today's Sermon",
+          "steps": [
+            "Play today's NRCC sermon segment during your fasting lunch hour.",
+            "Write your 3-line Observe to Do note and pin your 1-line confession."
+          ]
+        },
+        {
+          "id": "wed-svc",
+          "start": "17:30",
+          "end": "19:45",
+          "title": "NRCC Midweek Service & Circuit Stewardship",
+          "type": "church",
+          "actionTab": "now",
+          "actionLabel": "Mark Service Done",
+          "steps": [
+            "Attend NRCC Midweek Service and serve excellently in Circuit."
+          ]
+        },
+        {
+          "id": "wed-craft",
+          "start": "20:30",
+          "end": "21:20",
+          "title": "Track C: Eloquent Prose & Paragraph Castle",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Paragraph Studio",
+          "steps": [
+            "Read 30 minutes of literature, prose craft, or letters.",
+            "Write one vivid Paragraph Castle for the love of your life and test it with Hear My Paragraph.",
+            "5-minute Night-Watch review. Lights out by 9:30 PM."
+          ]
+        }
+      ]
+    },
+    "thu": {
+      "label": "Thursday (Late Leaders' Prayer)",
+      "sleepTarget": "Wed 9:30 PM to Thu 4:30 AM (7.0 hrs)",
+      "lightsOut": "23:15",
+      "confessionModules": ["cardinal", "health", "academics"],
+      "track": "A",
+      "trackLabel": "Track A: Mental Sharpness & Strategic Thinking",
+      "writingPrompt": "Explain one complex legal or strategic idea in four lucid sentences a thoughtful teenager could grasp immediately.",
+      "blocks": [
+        {
+          "id": "thu-h1",
+          "start": "04:30",
+          "end": "05:30",
+          "title": "Hour 1: Tongues & Confessions",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Speak Seven Cardinal Truths, My Health, and My Academics (Mental Sharpness).",
+            "Pray in tongues for 45 to 50 minutes."
+          ]
+        },
+        {
+          "id": "thu-h2a",
+          "start": "05:30",
+          "end": "06:00",
+          "title": "Hour 2 (Part 1): Morning Bible Reading",
+          "type": "word",
+          "actionTab": "word",
+          "actionLabel": "Open KJV Bible",
+          "steps": [
+            "Read directly from the offline KJV Bible for 30 minutes."
+          ]
+        },
+        {
+          "id": "thu-motl",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "NRCC Mountain of the Lord",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Mountain of the Lord (6:00 AM to 7:00 AM WAT)."
+          ]
+        },
+        {
+          "id": "thu-gym",
+          "start": "07:00",
+          "end": "07:50",
+          "title": "Weekday Gym (Fitness & Stewardship)",
+          "type": "gym",
+          "actionTab": "now",
+          "actionLabel": "Mark Gym Done",
+          "steps": [
+            "Complete your morning workout."
+          ]
+        },
+        {
+          "id": "thu-h2b",
+          "start": "19:30",
+          "end": "20:15",
+          "title": "Hour 2 (Part 2): NRCC Meditation & Note",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Play Today's Sermon",
+          "steps": [
+            "Listen slowly to today's NRCC sermon segment and log your 3-line note."
+          ]
+        },
+        {
+          "id": "thu-craft",
+          "start": "20:15",
+          "end": "21:15",
+          "title": "Track A: Mental Sharpness & Paragraph Drill",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Books & Craft",
+          "steps": [
+            "Read 40 minutes from Track A and write tonight's 4-sentence synthesis.",
+            "Rest and hydrate between 9:15 PM and 10:00 PM ahead of Leaders' Prayer."
+          ]
+        },
+        {
+          "id": "thu-lp",
+          "start": "22:00",
+          "end": "23:00",
+          "title": "NRCC Thursday Leaders' Prayer",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Thursday Leaders' Prayer (10:00 PM to 11:00 PM WAT).",
+            "Lights out by 11:15 PM. Friday is a protected recovery morning (wake 5:50 AM)."
+          ]
+        }
+      ]
+    },
+    "fri": {
+      "label": "Friday (Sleep-Recovery Morning)",
+      "sleepTarget": "Thu 11:15 PM to Fri 5:50 AM (6 hrs 35 mins)",
+      "lightsOut": "21:30",
+      "confessionModules": ["cardinal", "nation", "career"],
+      "track": "B",
+      "trackLabel": "Track B: Law Practice, Persuasion & Advocacy",
+      "writingPrompt": "Write one refined client advisory paragraph that names the legal risk plainly, gives calm assurance, and ends with a decisive next step.",
+      "blocks": [
+        {
+          "id": "fri-motl",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "NRCC Mountain of the Lord",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Wake at 5:50 AM, speak Seven Cardinal Truths briefly, and join Mountain of the Lord."
+          ]
+        },
+        {
+          "id": "fri-gym",
+          "start": "07:00",
+          "end": "07:50",
+          "title": "Weekday Gym (Fitness & Stewardship)",
+          "type": "gym",
+          "actionTab": "now",
+          "actionLabel": "Mark Gym Done",
+          "steps": [
+            "Complete your Friday workout."
+          ]
+        },
+        {
+          "id": "fri-h1",
+          "start": "18:30",
+          "end": "19:30",
+          "title": "Hour 1: Tongues & Confessions (Recovery Slot)",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Speak Seven Cardinal Truths, My Nation (Nigeria), and Business / Career.",
+            "Pray in tongues for 45 to 50 minutes."
+          ]
+        },
+        {
+          "id": "fri-h2",
+          "start": "19:30",
+          "end": "20:30",
+          "title": "Hour 2: Bible Reading & NRCC Meditation",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Play Today's Sermon",
+          "steps": [
+            "Read Scripture for 20 minutes and meditate on today's NRCC sermon segment.",
+            "Save your 3-line Observe to Do note."
+          ]
+        },
+        {
+          "id": "fri-craft",
+          "start": "20:30",
+          "end": "21:20",
+          "title": "Track B: Law Practice & Advocacy Drill",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Books & Craft",
+          "steps": [
+            "Read 35 minutes from Track B.",
+            "Write one sharp client advisory or courtroom advocacy paragraph.",
+            "5-minute Night-Watch review. Lights out by 9:30 PM."
+          ]
+        }
+      ]
+    },
+    "sat": {
+      "label": "Saturday (Double Night Prayer)",
+      "sleepTarget": "Fri 9:30 PM to Sat 5:00 AM (7.5 hrs)",
+      "lightsOut": "23:15",
+      "confessionModules": ["cardinal", "marriage", "children", "blessing"],
+      "track": "C",
+      "trackLabel": "Track C: Eloquent Communication, Literature & Love",
+      "writingPrompt": "Write a sensory, tender paragraph for the love of your life. Anchor it in light, sound, or a quiet memory rather than generic praise.",
+      "blocks": [
+        {
+          "id": "sat-h1",
+          "start": "05:00",
+          "end": "06:00",
+          "title": "Hour 1: Tongues & Husband / Father / Blessing",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Speak Seven Cardinal Truths, My Marriage (Husband), My Children (Father), and Confession on the Blessing.",
+            "Pray in tongues for 45 to 50 minutes."
+          ]
+        },
+        {
+          "id": "sat-h2",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "Hour 2: Bible Reading & NRCC Meditation",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Play Today's Sermon",
+          "steps": [
+            "Read Scripture for 20 minutes and listen to today's NRCC sermon segment.",
+            "Write your 3-line Observe to Do note."
+          ]
+        },
+        {
+          "id": "sat-craft",
+          "start": "19:15",
+          "end": "20:15",
+          "title": "Track C: Literature & Paragraph Castle",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Paragraph Studio",
+          "steps": [
+            "Read 40 minutes of poetry, letters, or Nigerian prose.",
+            "Craft one unforgettable paragraph for her and listen back with Hear My Paragraph.",
+            "Rest and hydrate between 8:15 PM and 9:00 PM."
+          ]
+        },
+        {
+          "id": "sat-dp",
+          "start": "21:00",
+          "end": "22:00",
+          "title": "NRCC Saturday Department Prayer",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Saturday Department Prayer (9:00 PM to 10:00 PM WAT)."
+          ]
+        },
+        {
+          "id": "sat-lp",
+          "start": "22:00",
+          "end": "23:00",
+          "title": "NRCC Saturday Leaders' Prayer",
+          "type": "church",
+          "actionTab": "pray",
+          "actionLabel": "Open Prayer Screen",
+          "steps": [
+            "Join Saturday Leaders' Prayer (10:00 PM to 11:00 PM WAT).",
+            "Lights out by 11:15 PM. Sunday wakes at 6:00 AM."
+          ]
+        }
+      ]
+    },
+    "sun": {
+      "label": "Sunday (Recovery, Worship & Letter)",
+      "sleepTarget": "Sat 11:15 PM to Sun 6:00 AM (6.75 hrs)",
+      "lightsOut": "21:00",
+      "confessionModules": ["cardinal", "spiritual"],
+      "track": "C",
+      "trackLabel": "Track C: Reflective Literature & Unhurried Love Letter",
+      "writingPrompt": "Write one unhurried, handcrafted letter (2 to 4 paragraphs) to the love of your life. Let simplicity, tenderness, and exact observation carry the weight.",
+      "blocks": [
+        {
+          "id": "sun-h1",
+          "start": "06:00",
+          "end": "07:00",
+          "title": "Hour 1: Tongues & Thanksgiving",
+          "type": "pray",
+          "actionTab": "pray",
+          "actionLabel": "Start Prayer Clock",
+          "steps": [
+            "Begin with deep thanksgiving for the week.",
+            "Speak Seven Cardinal Truths and My Spiritual Realities.",
+            "Pray in tongues for 45 minutes ahead of Sunday service."
+          ]
+        },
+        {
+          "id": "sun-h2",
+          "start": "16:00",
+          "end": "17:00",
+          "title": "Hour 2: Bible & Sunday Word Meditation",
+          "type": "word",
+          "actionTab": "messages",
+          "actionLabel": "Open Observe-to-Do",
+          "steps": [
+            "Re-read the scriptures preached this morning at NRCC.",
+            "Meditate calmly and record your 3-line Observe to Do note."
+          ]
+        },
+        {
+          "id": "sun-craft",
+          "start": "19:30",
+          "end": "20:45",
+          "title": "Track C: Letter Craft & Weekly Review",
+          "type": "craft",
+          "actionTab": "books",
+          "actionLabel": "Open Paragraph Studio",
+          "steps": [
+            "Read 30 minutes of warm literature or Keats letters.",
+            "Write your weekly unhurried love letter.",
+            "Check your 7-day streaks in Progress and sleep by 9:00 PM for Monday 4:00 AM."
+          ]
+        }
+      ]
+    }
+  }
+}
