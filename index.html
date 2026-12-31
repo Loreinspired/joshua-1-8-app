@@ -175,6 +175,10 @@
       <!-- SUB: NRCC AUDIO -->
       <div id="wordMsgPane">
         <div class="card card-gold">
+          <div class="select-row mb-2" style="grid-template-columns:1fr auto;gap:8px;">
+            <select id="msgThemeSelect" aria-label="Messages theme for the month"></select>
+            <button class="btn btn-sm" id="btnManageThemes">+ Theme</button>
+          </div>
           <div class="eyebrow" id="msgDayEyebrow">TODAY'S NRCC MESSAGE (AUTO-TRACKED)</div>
           <h3 id="msgActiveTitle">Prayer Catalyst</h3>
           <p class="muted mt-1" id="msgActiveMeta">Apostle Jide Ojo</p>
@@ -240,7 +244,11 @@
         </div>
 
         <div class="card">
-          <div class="eyebrow mb-2">NRCC SERMON PLAYLIST</div>
+          <div class="card-header">
+            <span class="eyebrow" id="msgListHeading">SHORTLISTED FOR THIS MONTH</span>
+            <span class="pill pill-gold" id="msgListCount">0 messages</span>
+          </div>
+          <p class="dim mb-2" id="msgThemeDesc"></p>
           <div id="msgList"></div>
         </div>
       </div>
@@ -500,6 +508,33 @@
         <input type="checkbox" id="chkCoachManualMode">
         <span>Offline manual mode (tap "I Said It" instead of speech check)</span>
       </label>
+    </div>
+  </dialog>
+
+  <!-- Custom Monthly Messages Theme Modal -->
+  <dialog id="themeDialog">
+    <div class="dialog-head">
+      <div>
+        <div class="eyebrow">MONTHLY MESSAGES THEME</div>
+        <h3 style="font-size:15px;">Shortlist Messages</h3>
+      </div>
+      <button class="icon-btn" id="btnCloseTheme" aria-label="Close theme modal">✕</button>
+    </div>
+    <div class="dialog-body">
+      <div class="field">
+        <label for="newThemeName">Theme Name</label>
+        <input type="text" id="newThemeName" class="input" placeholder="e.g. Feb 2027: Wisdom &amp; Dominion">
+      </div>
+      <div class="field">
+        <label for="newThemeMonth">Month / Label</label>
+        <input type="text" id="newThemeMonth" class="input" placeholder="e.g. February 2027">
+      </div>
+      <div class="eyebrow mb-2">PICK SHORTLISTED MESSAGES</div>
+      <div id="themeSermonChecklist" style="max-height:260px;overflow-y:auto;"></div>
+      <div class="btn-row mt-2">
+        <button class="btn btn-sm btn-primary" id="btnSaveCustomTheme">Save &amp; Activate Theme</button>
+        <button class="btn btn-sm btn-danger hidden" id="btnDeleteCustomTheme">Delete Current Theme</button>
+      </div>
     </div>
   </dialog>
 

@@ -833,6 +833,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             SermonSyncManager.triggerSyncService(this@MainActivity, force = true)
         }
 
+        @JavascriptInterface
+        fun getActiveMessageThemeId(): String {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            return sp.getString(SermonSyncManager.PREF_ACTIVE_THEME_ID, "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun setActiveMessageTheme(themeId: String, sermonIdsCsv: String) {
+            val sp = getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+            sp.edit()
+                .putString(SermonSyncManager.PREF_ACTIVE_THEME_ID, themeId.trim())
+                .putString(SermonSyncManager.PREF_ACTIVE_THEME_IDS, sermonIdsCsv.trim())
+                .apply()
+            SermonSyncManager.triggerSyncService(this@MainActivity, force = false)
+        }
+
         // Google Calendar deep-link
         @JavascriptInterface
         fun openGoogleCalendar() {

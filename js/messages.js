@@ -1,6 +1,8 @@
 /* NRCC Sermon Player: Native MediaPlayer Service (exact pause/resume), HTML5 fallback & Observe-to-Do Journal */
 const MessagesUI = (() => {
   let msgData = null;
+  let customThemes = [];
+  let activeThemeId = 'jan-2027';
   let activeId = 'prayer-catalyst';
   let activePart = 1;
   let lastResolvedDateKey = '';
@@ -29,28 +31,112 @@ const MessagesUI = (() => {
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
+  function getAllThemes() {
+    const builtIn = (msgData && Array.isArray(msgData.themes)) ? msgData.themes : [];
+    const merged = [...builtIn, ...customThemes];
+    if (!merged.length && msgData && Array.isArray(msgData.sermons)) {
+      return [{
+        id: 'all',
+        name: 'All Available Messages',
+        month: 'All',
+        description: 'All messages in your catalogue.',
+        sermonIds: msgData.sermons.map((s) => s.id)
+      }];
+    }
+    return merged;
+  }
+
+  function getActiveTheme() {
+    const all = getAllThemes();
+    return all.find((t) => t.id === activeThemeId) || all[0] || null;
+  }
+
+  function isCustomTheme(id) {
+    return customThemes.some((t) => t.id === id);
+  }
+
+  function getShortlistedSermons() {
+    if (!msgData || !Array.isArray(msgData.sermons)) return [];
+    const theme = getActiveTheme();
+    if (!theme || !Array.isArray(theme.sermonIds) || !theme.sermonIds.length) {
+      return msgData.sermons;
+    }
+    const byId = new Map(msgData.sermons.map((s) => [s.id, s]));
+    const list = [];
+    const seen = new Set();
+    theme.sermonIds.forEach((id) => {
+      if (byId.has(id) && !seen.has(id)) {
+        list.push(byId.get(id));
+        seen.add(id);
+      }
+    });
+    // Always include direct Telegram/phone-shared audio items
+    msgData.sermons.forEach((s) => {
+      if (String(s.id).startsWith('shared_') && !seen.has(s.id)) {
+        list.unshift(s);
+        seen.add(s.id);
+      }
+    });
+    return list.length ? list : msgData.sermons;
+  }
+
+  function syncThemeToNative() {
+    const theme = getActiveTheme();
+    if (!theme) return;
+    if (hasNative() && window.AndroidBridge.setActiveMessageTheme) {
+      const ids = getShortlistedSermons().map((s) => s.id).join(',');
+      try { window.AndroidBridge.setActiveMessageTheme(theme.id, ids); } catch (_) {}
+    }
+  }
+
+  function renderThemeSelect() {
+    const sel = el('msgThemeSelect');
+    if (!sel) return;
+    const all = getAllThemes();
+    sel.innerHTML = '';
+    all.forEach((t) => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      const count = Array.isArray(t.sermonIds) ? t.sermonIds.length : 0;
+      opt.textContent = `${t.name} (${count})`;
+      sel.appendChild(opt);
+    });
+    const active = getActiveTheme();
+    if (active) {
+      activeThemeId = active.id;
+      sel.value = active.id;
+    }
+  }
+
   function pickDefaultSermon() {
     if (!msgData || !Array.isArray(msgData.sermons) || !msgData.sermons.length) return;
     const todayKey = ScheduleEngine.getWATNow().dateKey;
     lastResolvedDateKey = todayKey;
 
-    const playable = msgData.sermons.filter((s) => s.audioUrl);
-    const matched = playable.find((s) => s.startDate && s.endDate && todayKey >= s.startDate && todayKey <= s.endDate);
-    if (matched) {
-      activeId = matched.id;
-      return;
+    const shortlisted = getShortlistedSermons();
+    const playable = shortlisted.filter((s) => s.audioUrl);
+    const pool = playable.length ? playable : shortlisted;
+    const defaultId = (msgData && msgData.defaultThemeId) || 'jan-2027';
+
+    if (activeThemeId === defaultId) {
+      const matched = pool.find((s) => s.startDate && s.endDate && todayKey >= s.startDate && todayKey <= s.endDate);
+      if (matched) {
+        activeId = matched.id;
+        return;
+      }
     }
-    if (playable.length) {
+
+    if (pool.length) {
       const epochStr = msgData.rotationEpoch || '2026-12-30';
       const epochMs = Date.parse(`${epochStr}T00:00:00Z`);
       const todayMs = Date.parse(`${todayKey}T00:00:00Z`);
       if (!isNaN(epochMs) && !isNaN(todayMs)) {
         const dayDiff = Math.floor((todayMs - epochMs) / 86400000);
-        const idx = ((dayDiff % playable.length) + playable.length) % playable.length;
-        activeId = playable[idx].id;
+        const idx = ((dayDiff % pool.length) + pool.length) % pool.length;
+        activeId = pool[idx].id;
         return;
       }
-      activeId = playable[0].id;
+      activeId = pool[0].id;
       return;
     }
     activeId = msgData.sermons[0].id;
@@ -250,11 +336,23 @@ const MessagesUI = (() => {
   function renderList() {
     const box = el('msgList');
     box.innerHTML = '';
-    msgData.sermons.forEach((s) => {
+    const theme = getActiveTheme();
+    const list = getShortlistedSermons();
+
+    const heading = el('msgListHeading');
+    if (heading) heading.textContent = theme ? `SHORTLIST: ${theme.name.toUpperCase()}` : 'SHORTLISTED FOR THIS MONTH';
+    const countEl = el('msgListCount');
+    if (countEl) countEl.textContent = `${list.length} ${list.length === 1 ? 'message' : 'messages'}`;
+    const descEl = el('msgThemeDesc');
+    if (descEl) descEl.textContent = (theme && theme.description) ? theme.description : '';
+
+    list.forEach((s) => {
       const div = document.createElement('div');
-      div.className = 'timeline-item' + (s.id === activeId ? ' is-now' : '');
-      const badge = s.audioUrl ? 'Stream' : 'Import';
-      div.innerHTML = `<div class="timeline-info"><div class="timeline-title">${s.title}</div><div class="timeline-sub">${s.speaker} | ${s.dates}</div></div><span class="pill ${s.audioUrl ? 'pill-emerald' : ''}">${badge}</span>`;
+      const isToday = s.id === activeId;
+      div.className = 'timeline-item' + (isToday ? ' is-now' : '');
+      const badge = isToday ? 'Today' : (s.audioUrl ? 'Ready' : 'Import');
+      const badgeCls = isToday ? 'pill-gold' : (s.audioUrl ? 'pill-emerald' : '');
+      div.innerHTML = `<div class="timeline-info"><div class="timeline-title">${s.title}</div><div class="timeline-sub">${s.speaker} | ${s.dates}</div></div><span class="pill ${badgeCls}">${badge}</span>`;
       div.addEventListener('click', () => {
         if (activeId !== s.id) {
           activeId = s.id;
@@ -265,6 +363,26 @@ const MessagesUI = (() => {
       });
       box.appendChild(div);
     });
+  }
+
+  function openThemeModal() {
+    const dlg = el('themeDialog');
+    if (!dlg) return;
+    el('newThemeName').value = '';
+    el('newThemeMonth').value = '';
+    const checklist = el('themeSermonChecklist');
+    const active = getActiveTheme();
+    const activeSet = new Set(active && Array.isArray(active.sermonIds) ? active.sermonIds : []);
+    checklist.innerHTML = '';
+    (msgData.sermons || []).forEach((s) => {
+      const lbl = document.createElement('label');
+      lbl.className = 'check-item';
+      lbl.innerHTML = `<input type="checkbox" class="theme-sermon-chk" value="${s.id}" ${activeSet.has(s.id) ? 'checked' : ''}><span><strong>${s.title}</strong><br><span class="dim">${s.speaker}</span></span>`;
+      checklist.appendChild(lbl);
+    });
+    const delBtn = el('btnDeleteCustomTheme');
+    if (delBtn) delBtn.classList.toggle('hidden', !isCustomTheme(activeThemeId));
+    dlg.showModal();
   }
 
   // Live state from SermonAudioService.kt
@@ -362,6 +480,7 @@ const MessagesUI = (() => {
     if (st.catalogUpdated) {
       try {
         msgData = await loadCatalogData();
+        renderThemeSelect();
         renderActive();
       } catch (_) {}
     }
@@ -399,8 +518,17 @@ const MessagesUI = (() => {
 
   async function init() {
     positions = await AppDB.getKV('msgPositions', {});
+    customThemes = await AppDB.getKV('customMsgThemes', []);
+    if (!Array.isArray(customThemes)) customThemes = [];
     msgData = await loadCatalogData();
+    let savedTheme = await AppDB.getKV('activeMsgTheme', '');
+    if (!savedTheme && hasNative() && window.AndroidBridge.getActiveMessageThemeId) {
+      try { savedTheme = window.AndroidBridge.getActiveMessageThemeId() || ''; } catch (_) {}
+    }
+    activeThemeId = savedTheme || (msgData && msgData.defaultThemeId) || 'jan-2027';
+    renderThemeSelect();
     pickDefaultSermon();
+    syncThemeToNative();
 
     const audio = el('nrccAudio');
     audio.addEventListener('timeupdate', () => {
@@ -546,6 +674,54 @@ const MessagesUI = (() => {
         const labels = { playlist: 'Play All (Continuous Playlist)', loop_one: 'Loop Current Sermon', loop_part: `Loop Part ${activePart}` };
         AppUI.toast(labels[playMode] || playMode);
       });
+    });
+
+    el('msgThemeSelect')?.addEventListener('change', async (e) => {
+      activeThemeId = e.target.value;
+      await AppDB.setKV('activeMsgTheme', activeThemeId);
+      syncThemeToNative();
+      focusTodayMessage(true);
+      const t = getActiveTheme();
+      const count = getShortlistedSermons().length;
+      if (t) AppUI.toast(`Theme: ${t.name} (${count} ${count === 1 ? 'message' : 'messages'})`);
+    });
+
+    el('btnManageThemes')?.addEventListener('click', openThemeModal);
+    el('btnCloseTheme')?.addEventListener('click', () => el('themeDialog')?.close());
+    el('btnSaveCustomTheme')?.addEventListener('click', async () => {
+      const name = el('newThemeName').value.trim();
+      const month = el('newThemeMonth').value.trim() || 'Custom Month';
+      const checked = Array.from(document.querySelectorAll('.theme-sermon-chk:checked')).map((c) => c.value);
+      if (!name) return AppUI.toast('Enter a theme name first.');
+      if (!checked.length) return AppUI.toast('Select at least 1 message for this theme.');
+      const newTheme = {
+        id: `custom_${Date.now()}`,
+        name,
+        month,
+        description: `${month}: ${checked.length} shortlisted ${checked.length === 1 ? 'message' : 'messages'}.`,
+        sermonIds: checked
+      };
+      customThemes.push(newTheme);
+      await AppDB.setKV('customMsgThemes', customThemes);
+      activeThemeId = newTheme.id;
+      await AppDB.setKV('activeMsgTheme', activeThemeId);
+      renderThemeSelect();
+      syncThemeToNative();
+      focusTodayMessage(true);
+      el('themeDialog')?.close();
+      AppUI.toast(`Created theme: ${name}`);
+    });
+    el('btnDeleteCustomTheme')?.addEventListener('click', async () => {
+      if (!isCustomTheme(activeThemeId)) return;
+      customThemes = customThemes.filter((t) => t.id !== activeThemeId);
+      await AppDB.setKV('customMsgThemes', customThemes);
+      activeThemeId = (msgData && msgData.defaultThemeId) || 'jan-2027';
+      await AppDB.setKV('activeMsgTheme', activeThemeId);
+      renderThemeSelect();
+      syncThemeToNative();
+      focusTodayMessage(true);
+      el('themeDialog')?.close();
+      AppUI.toast('Custom theme deleted.');
     });
 
     await initJournal();

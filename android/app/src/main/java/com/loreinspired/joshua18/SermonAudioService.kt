@@ -153,7 +153,8 @@ class SermonAudioService : Service() {
                 } else {
                     val scheduled = SermonSyncManager.findScheduledSermonForDate(
                         SermonSyncManager.getCachedCatalogJson(this),
-                        todayYmd
+                        todayYmd,
+                        SermonSyncManager.getActiveThemeIds(this)
                     )
                     val id = scheduled?.optString("id", DEFAULT_SERMON_ID)?.ifBlank { DEFAULT_SERMON_ID } ?: DEFAULT_SERMON_ID
                     val title = scheduled?.optString("title", DEFAULT_SERMON_TITLE)?.ifBlank { DEFAULT_SERMON_TITLE } ?: DEFAULT_SERMON_TITLE
@@ -418,10 +419,17 @@ class SermonAudioService : Service() {
                     playable.add(Triple(id, s.optString("title", id), url))
                 }
             }
-            if (playable.size < 2) return null
-            val idx = playable.indexOfFirst { it.first == afterId }
-            val nextIdx = if (idx >= 0) (idx + 1) % playable.size else 0
-            playable[nextIdx]
+            if (playable.isEmpty()) return null
+            val activeIds = SermonSyncManager.getActiveThemeIds(this)
+            val scoped = if (activeIds.isNotEmpty()) {
+                playable.filter { it.first in activeIds }.ifEmpty { playable }
+            } else {
+                playable
+            }
+            if (scoped.size == 1) return scoped[0]
+            val idx = scoped.indexOfFirst { it.first == afterId }
+            val nextIdx = if (idx >= 0) (idx + 1) % scoped.size else 0
+            scoped[nextIdx]
         } catch (_: Exception) {
             null
         }

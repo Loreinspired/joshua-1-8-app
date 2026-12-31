@@ -23,6 +23,8 @@ object SermonSyncManager {
     const val PREF_AUTO_SYNC = "sermon_auto_sync"
     const val PREF_LAST_SYNC_MS = "sermon_last_sync_ms"
     const val PREF_LAST_SYNC_STATUS = "sermon_last_sync_status"
+    const val PREF_ACTIVE_THEME_ID = "active_theme_id"
+    const val PREF_ACTIVE_THEME_IDS = "active_theme_sermon_ids"
     const val ACTION_SYNC_UPDATE = "com.loreinspired.joshua18.SERMON_SYNC_UPDATE"
     const val EXTRA_JSON = "json"
     private const val RETENTION_MS = 14L * 24L * 60L * 60L * 1000L
@@ -90,7 +92,18 @@ object SermonSyncManager {
         }
     }
 
-    fun findScheduledSermonForDate(catalogJson: String, dateYmd: String): JSONObject? {
+    fun getActiveThemeIds(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(SermonAudioService.PREFS_NAME, Context.MODE_PRIVATE)
+        val csv = prefs.getString(PREF_ACTIVE_THEME_IDS, "") ?: ""
+        if (csv.isBlank()) return emptySet()
+        return csv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun findScheduledSermonForDate(
+        catalogJson: String,
+        dateYmd: String,
+        allowedIds: Set<String> = emptySet()
+    ): JSONObject? {
         if (catalogJson.isBlank()) return null
         return try {
             val root = JSONObject(catalogJson)
@@ -100,6 +113,18 @@ object SermonSyncManager {
                 val s = arr.optJSONObject(i) ?: continue
                 if (s.optString("audioUrl", "").isNotBlank()) {
                     playable.add(s)
+                }
+            }
+            if (playable.isEmpty()) return null
+
+            val scoped = if (allowedIds.isNotEmpty()) {
+                playable.filter { it.optString("id") in allowedIds }.ifEmpty { playable }
+            } else {
+                playable
+            }
+
+            if (allowedIds.isEmpty()) {
+                for (s in scoped) {
                     val start = s.optString("startDate", "")
                     val end = s.optString("endDate", "")
                     if (start.isNotEmpty() && end.isNotEmpty() && dateYmd >= start && dateYmd <= end) {
@@ -107,21 +132,19 @@ object SermonSyncManager {
                     }
                 }
             }
-            if (playable.isNotEmpty()) {
-                val epochStr = root.optString("rotationEpoch", "2026-12-30").ifBlank { "2026-12-30" }
-                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                }
-                val epochDate = sdf.parse(epochStr)
-                val targetDate = sdf.parse(dateYmd)
-                if (epochDate != null && targetDate != null) {
-                    val dayOffset = ((targetDate.time - epochDate.time) / 86_400_000L).toInt()
-                    val idx = Math.floorMod(dayOffset, playable.size)
-                    return playable[idx]
-                }
-                return playable[0]
+
+            val epochStr = root.optString("rotationEpoch", "2026-12-30").ifBlank { "2026-12-30" }
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
             }
-            null
+            val epochDate = sdf.parse(epochStr)
+            val targetDate = sdf.parse(dateYmd)
+            if (epochDate != null && targetDate != null) {
+                val dayOffset = ((targetDate.time - epochDate.time) / 86_400_000L).toInt()
+                val idx = Math.floorMod(dayOffset, scoped.size)
+                return scoped[idx]
+            }
+            scoped[0]
         } catch (_: Exception) {
             null
         }
@@ -276,13 +299,14 @@ object SermonSyncManager {
 
         val todayYmd = watDateString(0)
         val tomorrowYmd = watDateString(1)
+        val activeIds = getActiveThemeIds(context)
         val targets = LinkedHashMap<String, JSONObject>()
 
-        findScheduledSermonForDate(catalogJson, todayYmd)?.let { s ->
+        findScheduledSermonForDate(catalogJson, todayYmd, activeIds)?.let { s ->
             val id = s.optString("id")
             if (id.isNotBlank() && s.optString("audioUrl").isNotBlank()) targets[id] = s
         }
-        findScheduledSermonForDate(catalogJson, tomorrowYmd)?.let { s ->
+        findScheduledSermonForDate(catalogJson, tomorrowYmd, activeIds)?.let { s ->
             val id = s.optString("id")
             if (id.isNotBlank() && s.optString("audioUrl").isNotBlank()) targets[id] = s
         }
@@ -374,7 +398,11 @@ object SermonSyncManager {
         if (!force && !prefs.getBoolean(PREF_AUTO_SYNC, true)) return
 
         if (!force) {
-            val todaySermon = findScheduledSermonForDate(getCachedCatalogJson(context), watDateString(0))
+            val todaySermon = findScheduledSermonForDate(
+                getCachedCatalogJson(context),
+                watDateString(0),
+                getActiveThemeIds(context)
+            )
             val todayId = todaySermon?.optString("id", "") ?: ""
             val hasToday = todayId.isNotBlank() && File(sermonsDir(context), "${safeId(todayId)}.mp3").let {
                 it.exists() && it.length() > 10240L
