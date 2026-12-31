@@ -3,6 +3,7 @@ const MessagesUI = (() => {
   let msgData = null;
   let activeId = 'prayer-catalyst';
   let activePart = 1;
+  let lastResolvedDateKey = '';
   let speeds = [1.0, 1.25, 1.5, 1.75, 2.0, 0.75];
   let speedIdx = 0;
   let currentBlobUrl = null;
@@ -31,13 +32,42 @@ const MessagesUI = (() => {
   function pickDefaultSermon() {
     if (!msgData || !Array.isArray(msgData.sermons) || !msgData.sermons.length) return;
     const todayKey = ScheduleEngine.getWATNow().dateKey;
-    const matched = msgData.sermons.find((s) => s.startDate && s.endDate && todayKey >= s.startDate && todayKey <= s.endDate);
+    lastResolvedDateKey = todayKey;
+
+    const playable = msgData.sermons.filter((s) => s.audioUrl);
+    const matched = playable.find((s) => s.startDate && s.endDate && todayKey >= s.startDate && todayKey <= s.endDate);
     if (matched) {
       activeId = matched.id;
       return;
     }
-    const withAudio = msgData.sermons.find((s) => s.audioUrl);
-    activeId = withAudio ? withAudio.id : msgData.sermons[0].id;
+    if (playable.length) {
+      const epochStr = msgData.rotationEpoch || '2026-12-30';
+      const epochMs = Date.parse(`${epochStr}T00:00:00Z`);
+      const todayMs = Date.parse(`${todayKey}T00:00:00Z`);
+      if (!isNaN(epochMs) && !isNaN(todayMs)) {
+        const dayDiff = Math.floor((todayMs - epochMs) / 86400000);
+        const idx = ((dayDiff % playable.length) + playable.length) % playable.length;
+        activeId = playable[idx].id;
+        return;
+      }
+      activeId = playable[0].id;
+      return;
+    }
+    activeId = msgData.sermons[0].id;
+  }
+
+  function focusTodayMessage(forceSwitch = false) {
+    if (!msgData || !Array.isArray(msgData.sermons) || !msgData.sermons.length) return false;
+    const todayKey = ScheduleEngine.getWATNow().dateKey;
+    const dateChanged = todayKey !== lastResolvedDateKey;
+    if (forceSwitch || dateChanged) {
+      pickDefaultSermon();
+      activePart = 1;
+      const eyebrow = el('msgDayEyebrow');
+      if (eyebrow) eyebrow.textContent = `TODAY'S MESSAGE (${todayKey})`;
+      renderActive();
+    }
+    return dateChanged;
   }
 
   async function loadCatalogData() {
@@ -180,6 +210,9 @@ const MessagesUI = (() => {
 
   function renderActive() {
     if (!msgData) return;
+    const todayKey = ScheduleEngine.getWATNow().dateKey;
+    const eyebrow = el('msgDayEyebrow');
+    if (eyebrow) eyebrow.textContent = `TODAY'S MESSAGE (${todayKey})`;
     const sermon = msgData.sermons.find((s) => s.id === activeId) || msgData.sermons[0];
     el('msgActiveTitle').textContent = sermon.title;
     el('msgActiveMeta').textContent = `${sermon.speaker} | ${sermon.source} | ${sermon.dates}`;
@@ -380,6 +413,12 @@ const MessagesUI = (() => {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden' && !useNativePlayer && audio.currentTime > 0) {
         savePosLocal(activeId, audio.currentTime);
+      } else if (document.visibilityState === 'visible') {
+        const changed = focusTodayMessage(false);
+        if (changed && window.AppUI) {
+          AppUI.switchTab('word');
+          if (window.BibleUI) BibleUI.switchSub('messages');
+        }
       }
     });
 
@@ -513,5 +552,5 @@ const MessagesUI = (() => {
     renderActive();
   }
 
-  return { init };
+  return { init, focusTodayMessage };
 })();

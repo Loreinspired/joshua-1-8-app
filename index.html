@@ -29,7 +29,7 @@
 
   <main class="app-main">
     <!-- TAB 1: TODAY -->
-    <section id="view-now" class="view active">
+    <section id="view-now" class="view">
       <div class="card card-gold" id="nowCard">
         <div class="card-header">
           <span class="eyebrow" id="nowBadge">RIGHT NOW (WAT)</span>
@@ -165,7 +165,7 @@
     </section>
 
     <!-- TAB 3: WORD (NRCC + Confessions + In-App Bible & Plan) -->
-    <section id="view-word" class="view">
+    <section id="view-word" class="view active">
       <div class="seg-tabs" id="wordSubTabs">
         <button class="seg-btn active" data-sub="messages">NRCC Audio</button>
         <button class="seg-btn" data-sub="confessions">Confessions</button>
@@ -175,7 +175,7 @@
       <!-- SUB: NRCC AUDIO -->
       <div id="wordMsgPane">
         <div class="card card-gold">
-          <div class="eyebrow">TODAY'S NRCC MEDITATION (AUTO-TRACKED)</div>
+          <div class="eyebrow" id="msgDayEyebrow">TODAY'S NRCC MESSAGE (AUTO-TRACKED)</div>
           <h3 id="msgActiveTitle">Prayer Catalyst</h3>
           <p class="muted mt-1" id="msgActiveMeta">Apostle Jide Ojo</p>
           <div class="audio-controls mt-2">
@@ -413,9 +413,9 @@
   </main>
 
   <nav class="bottom-nav" aria-label="Main navigation">
-    <button class="nav-btn active" data-tab="now"><span class="nav-icon">🧭</span><span>Today</span></button>
+    <button class="nav-btn" data-tab="now"><span class="nav-icon">🧭</span><span>Today</span></button>
     <button class="nav-btn" data-tab="pray"><span class="nav-icon">🔥</span><span>Pray</span></button>
-    <button class="nav-btn" data-tab="word"><span class="nav-icon">📖</span><span>Word</span></button>
+    <button class="nav-btn active" data-tab="word"><span class="nav-icon">📖</span><span>Word</span></button>
     <button class="nav-btn" data-tab="books"><span class="nav-icon">✒️</span><span>Craft</span></button>
     <button class="nav-btn" data-tab="ledger"><span class="nav-icon">📊</span><span>Ledger</span></button>
   </nav>

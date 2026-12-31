@@ -142,8 +142,10 @@ class SermonAudioService : Service() {
             }
             ACTION_BT_RESUME -> {
                 val savedId = prefs.getString("last_sermon_id", "") ?: ""
+                val savedDate = prefs.getString("last_sermon_date", "") ?: ""
+                val todayYmd = SermonSyncManager.watDateString(0)
                 val savedPos = if (savedId.isNotBlank()) prefs.getInt("pos_${safeId(savedId)}", 0) else 0
-                if (savedId.isNotBlank() && savedPos > 3000) {
+                if (savedId.isNotBlank() && savedDate == todayYmd && savedPos > 3000) {
                     val title = prefs.getString("last_sermon_title", DEFAULT_SERMON_TITLE) ?: DEFAULT_SERMON_TITLE
                     val url = prefs.getString("last_sermon_url", DEFAULT_SERMON_URL) ?: DEFAULT_SERMON_URL
                     val speed = prefs.getFloat("last_sermon_speed", 1.0f)
@@ -151,7 +153,7 @@ class SermonAudioService : Service() {
                 } else {
                     val scheduled = SermonSyncManager.findScheduledSermonForDate(
                         SermonSyncManager.getCachedCatalogJson(this),
-                        SermonSyncManager.watDateString(0)
+                        todayYmd
                     )
                     val id = scheduled?.optString("id", DEFAULT_SERMON_ID)?.ifBlank { DEFAULT_SERMON_ID } ?: DEFAULT_SERMON_ID
                     val title = scheduled?.optString("title", DEFAULT_SERMON_TITLE)?.ifBlank { DEFAULT_SERMON_TITLE } ?: DEFAULT_SERMON_TITLE
@@ -215,6 +217,7 @@ class SermonAudioService : Service() {
             .putString("last_sermon_id", id)
             .putString("last_sermon_title", title)
             .putString("last_sermon_url", url)
+            .putString("last_sermon_date", SermonSyncManager.watDateString(0))
             .putFloat("last_sermon_speed", currentSpeed)
             .apply()
         startForegroundCompat(title, "Preparing audio...")

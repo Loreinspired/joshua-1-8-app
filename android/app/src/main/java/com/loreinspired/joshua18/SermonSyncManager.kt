@@ -95,21 +95,31 @@ object SermonSyncManager {
         return try {
             val root = JSONObject(catalogJson)
             val arr = root.optJSONArray("sermons") ?: return null
+            val playable = mutableListOf<JSONObject>()
             for (i in 0 until arr.length()) {
                 val s = arr.optJSONObject(i) ?: continue
-                val start = s.optString("startDate", "")
-                val end = s.optString("endDate", "")
-                if (start.isNotEmpty() && end.isNotEmpty() && dateYmd >= start && dateYmd <= end) {
-                    return s
+                if (s.optString("audioUrl", "").isNotBlank()) {
+                    playable.add(s)
+                    val start = s.optString("startDate", "")
+                    val end = s.optString("endDate", "")
+                    if (start.isNotEmpty() && end.isNotEmpty() && dateYmd >= start && dateYmd <= end) {
+                        return s
+                    }
                 }
             }
-            for (i in 0 until arr.length()) {
-                val s = arr.optJSONObject(i) ?: continue
-                if (s.optString("id") == SermonAudioService.DEFAULT_SERMON_ID) return s
-            }
-            for (i in 0 until arr.length()) {
-                val s = arr.optJSONObject(i) ?: continue
-                if (s.optString("audioUrl", "").isNotBlank()) return s
+            if (playable.isNotEmpty()) {
+                val epochStr = root.optString("rotationEpoch", "2026-12-30").ifBlank { "2026-12-30" }
+                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val epochDate = sdf.parse(epochStr)
+                val targetDate = sdf.parse(dateYmd)
+                if (epochDate != null && targetDate != null) {
+                    val dayOffset = ((targetDate.time - epochDate.time) / 86_400_000L).toInt()
+                    val idx = Math.floorMod(dayOffset, playable.size)
+                    return playable[idx]
+                }
+                return playable[0]
             }
             null
         } catch (_: Exception) {

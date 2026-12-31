@@ -128,6 +128,16 @@ const AppUI = (() => {
     switchTab('ledger');
   };
 
+  window.onAppResume = () => {
+    const changed = window.MessagesUI && MessagesUI.focusTodayMessage ? MessagesUI.focusTodayMessage(false) : false;
+    if (changed) {
+      switchTab('word');
+      if (window.BibleUI) BibleUI.switchSub('messages');
+      toast("Loaded today's NRCC message.");
+    }
+    renderNow();
+  };
+
   async function init() {
     document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     el('btnOpenTodayConf').addEventListener('click', () => BibleUI.openTodayConfModal());
@@ -140,6 +150,10 @@ const AppUI = (() => {
     await MessagesUI.init();
     await BooksUI.init();
     await TrackerUI.init();
+    // Always open straight to today's NRCC message
+    switchTab('word');
+    if (window.BibleUI) BibleUI.switchSub('messages');
+    if (window.MessagesUI && MessagesUI.focusTodayMessage) MessagesUI.focusTodayMessage(true);
     await renderNow();
     setInterval(renderNow, 30000);
   }

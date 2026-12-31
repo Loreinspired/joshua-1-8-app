@@ -677,6 +677,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (webPageLoaded) {
+            webView.evaluateJavascript("if (window.onAppResume) window.onAppResume();", null)
+        }
+    }
+
     override fun onDestroy() {
         try { unregisterReceiver(prayerStateReceiver) } catch (_: Exception) {}
         try { unregisterReceiver(sermonStateReceiver) } catch (_: Exception) {}
