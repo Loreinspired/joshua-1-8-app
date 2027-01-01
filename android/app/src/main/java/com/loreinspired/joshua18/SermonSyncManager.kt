@@ -364,6 +364,9 @@ object SermonSyncManager {
             val confObj = JSONObject(conf)
             val mods = confObj.optJSONArray("modules")
             if (mods != null) {
+                val remoteVoiceVer = confObj.optString("voiceVersion", "")
+                val savedVoiceVer = prefs.getString("voice_version", "") ?: ""
+                val refreshVoices = remoteVoiceVer.isNotEmpty() && remoteVoiceVer != savedVoiceVer
                 confessionsFile(context).writeText(conf, Charsets.UTF_8)
                 val vDir = voicesDir(context)
                 for (i in 0 until mods.length()) {
@@ -372,10 +375,13 @@ object SermonSyncManager {
                     val url = m.optString("aiAudioUrl", "")
                     if (mid.isNotBlank() && url.isNotBlank()) {
                         val vf = File(vDir, "$mid.mp3")
-                        if (!vf.exists() || vf.length() < 5120L) {
+                        if (refreshVoices || !vf.exists() || vf.length() < 5120L) {
                             downloadFile(url, vf)
                         }
                     }
+                }
+                if (refreshVoices) {
+                    prefs.edit().putString("voice_version", remoteVoiceVer).apply()
                 }
             }
         } catch (_: Exception) {}

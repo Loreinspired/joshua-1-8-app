@@ -8,7 +8,12 @@
       "label": "Monday",
       "sleepTarget": "Sun 9:00 PM to Mon 4:00 AM (7.0 hrs)",
       "lightsOut": "21:30",
-      "confessionModules": ["cardinal", "career", "finance"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "career",
+        "finance"
+      ],
       "track": "A",
       "trackLabel": "Track A: Mental Sharpness & Strategic Thinking",
       "writingPrompt": "Write a crisp 4-sentence synthesis of one sharp idea you read tonight. End with a single sentence you could speak cleanly in a boardroom.",
@@ -101,7 +106,12 @@
       "label": "Tuesday",
       "sleepTarget": "Mon 9:30 PM to Tue 4:30 AM (7.0 hrs)",
       "lightsOut": "21:30",
-      "confessionModules": ["cardinal", "spiritual", "protection"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "spiritual",
+        "protection"
+      ],
       "track": "B",
       "trackLabel": "Track B: Law Practice, Persuasion & Appellate Prose",
       "writingPrompt": "Draft one persuasive legal opening paragraph. Clear claim, crisp rhythm, zero bloat. Make every word earn its seat.",
@@ -189,7 +199,13 @@
       "label": "Wednesday (Pray & Fast)",
       "sleepTarget": "Tue 9:30 PM to Wed 4:30 AM (7.0 hrs)",
       "lightsOut": "21:30",
-      "confessionModules": ["cardinal", "ministry", "body", "wed_prayer"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "ministry",
+        "body",
+        "wed_prayer"
+      ],
       "track": "C",
       "trackLabel": "Track C: Eloquent Communication, Literature & Love",
       "writingPrompt": "Build a small room in one paragraph for the love of your life. Notice one specific detail, pair a flowing sentence with a short landing line, and read it aloud.",
@@ -289,7 +305,12 @@
       "label": "Thursday (Late Leaders' Prayer)",
       "sleepTarget": "Wed 9:30 PM to Thu 4:30 AM (7.0 hrs)",
       "lightsOut": "23:15",
-      "confessionModules": ["cardinal", "health", "academics"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "health",
+        "academics"
+      ],
       "track": "A",
       "trackLabel": "Track A: Mental Sharpness & Strategic Thinking",
       "writingPrompt": "Explain one complex legal or strategic idea in four lucid sentences a thoughtful teenager could grasp immediately.",
@@ -387,7 +408,12 @@
       "label": "Friday (Sleep-Recovery Morning)",
       "sleepTarget": "Thu 11:15 PM to Fri 5:50 AM (6 hrs 35 mins)",
       "lightsOut": "21:30",
-      "confessionModules": ["cardinal", "nation", "career"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "nation",
+        "career"
+      ],
       "track": "B",
       "trackLabel": "Track B: Law Practice, Persuasion & Advocacy",
       "writingPrompt": "Write one refined client advisory paragraph that names the legal risk plainly, gives calm assurance, and ends with a decisive next step.",
@@ -462,7 +488,13 @@
       "label": "Saturday (Double Night Prayer)",
       "sleepTarget": "Fri 9:30 PM to Sat 5:00 AM (7.5 hrs)",
       "lightsOut": "23:15",
-      "confessionModules": ["cardinal", "marriage", "children", "blessing"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "marriage",
+        "children",
+        "blessing"
+      ],
       "track": "C",
       "trackLabel": "Track C: Eloquent Communication, Literature & Love",
       "writingPrompt": "Write a sensory, tender paragraph for the love of your life. Anchor it in light, sound, or a quiet memory rather than generic praise.",
@@ -538,7 +570,11 @@
       "label": "Sunday (Recovery, Worship & Letter)",
       "sleepTarget": "Sat 11:15 PM to Sun 6:00 AM (6.75 hrs)",
       "lightsOut": "21:00",
-      "confessionModules": ["cardinal", "spiritual"],
+      "confessionModules": [
+        "cardinal",
+        "woth",
+        "spiritual"
+      ],
       "track": "C",
       "trackLabel": "Track C: Reflective Literature & Unhurried Love Letter",
       "writingPrompt": "Write one unhurried, handcrafted letter (2 to 4 paragraphs) to the love of your life. Let simplicity, tenderness, and exact observation carry the weight.",
